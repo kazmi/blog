@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+bin/
+*.test
+*.out
+.git
+.vscode
+.idea
