@@ -1,29 +1,24 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"time"
-)
 
-type config struct {
-	port int
-	env  string
-}
+	"github.com/joho/godotenv"
+)
 
 type application struct {
 	config config
 }
 
 func main() {
-	var cfg config
-
-	flag.IntVar(&cfg.port, "port", 4000, "API server port")
-	flag.StringVar(&cfg.env, "env", "development", "Environment (development|production)")
-	flag.Parse()
+	_ = godotenv.Load()
+	cfg, err := loadConfig()
+	if err != nil {
+		log.Fatalf("config error: %v", err)
+	}
 
 	app := &application{
 		config: cfg,
@@ -38,7 +33,6 @@ func main() {
 	}
 
 	log.Printf("starting %s server on %s", cfg.env, srv.Addr)
-	err := srv.ListenAndServe()
+	err = srv.ListenAndServe()
 	log.Fatalf("server error: %v", err)
-	os.Exit(1)
 }
