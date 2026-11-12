@@ -43,7 +43,7 @@ func TestServeGracefulShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET before shutdown: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
@@ -62,7 +62,7 @@ func TestServeGracefulShutdown(t *testing.T) {
 
 	// 3. The listener is closed, so new connections must fail.
 	if resp, err := client.Get(url); err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatal("expected error after shutdown, got a response")
 	}
 }
@@ -96,7 +96,7 @@ func TestServeInFlightRequestCompletes(t *testing.T) {
 			status <- 0
 			return
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		status <- resp.StatusCode
 	}()
 
