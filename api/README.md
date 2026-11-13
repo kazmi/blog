@@ -85,6 +85,20 @@ curl -i -X DELETE localhost:4000/healthz
 }
 ```
 
+A request body that can't be read returns 400, and `detail` describes the problem. For example, a body with an unknown field:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "body contains unknown key \"nope\"",
+  "instance": "/v1/example"
+}
+```
+
+Request bodies must be a single JSON value of at most 1 MB. Empty, malformed, mistyped, oversized and multi-value bodies, and unknown fields, are all rejected with 400.
+
 Server errors return 500 with a generic `detail`. The underlying error is written to the log and is never included in the response.
 
 ## Configuration
