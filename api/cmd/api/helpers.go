@@ -41,40 +41,38 @@ func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any
 	dec.DisallowUnknownFields()
 
 	if err := dec.Decode(dst); err != nil {
-		var syntaxError *json.SyntaxError
-		var unmarshalTypeError *json.UnmarshalTypeError
-		var maxErr *http.MaxBytesError
-		var invalidUnmarshalError *json.InvalidUnmarshalError
-
-		switch {
-		case errors.As(err, &syntaxError):
+		if syntaxError, ok := errors.AsType[*json.SyntaxError](err); ok {
 			return newBadRequestError("body contains badly-formed JSON (at character %d)", syntaxError.Offset)
-
-		case errors.Is(err, io.ErrUnexpectedEOF):
-			return newBadRequestError("body contains badly-formed JSON")
-
-		case errors.As(err, &unmarshalTypeError):
-			if unmarshalTypeError.Field != "" {
-				return newBadRequestError("body contains incorrect JSON type for field %q", unmarshalTypeError.Field)
-			}
-			return newBadRequestError("body contains incorrect JSON type (at character %d)", unmarshalTypeError.Offset)
-
-		case errors.Is(err, io.EOF):
-			return newBadRequestError("body must not be empty")
-
-		case errors.As(err, &maxErr):
-			return newBadRequestError("body must not be larger than %d bytes", maxBodyBytes)
-
-		case strings.HasPrefix(err.Error(), "json: unknown field "):
-			name := strings.TrimPrefix(err.Error(), "json: unknown field ")
-			return newBadRequestError("body contains unknown key %s", name)
-
-		case errors.As(err, &invalidUnmarshalError):
-			panic(err)
-
-		default:
-			return err
 		}
+
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			return newBadRequestError("body contains badly-formed JSON")
+		}
+
+		if typeError, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+			if typeError.Field != "" {
+				return newBadRequestError("body contains incorrect JSON type for field %q", typeError.Field)
+			}
+			return newBadRequestError("body contains incorrect JSON type (at character %d)", typeError.Offset)
+		}
+
+		if errors.Is(err, io.EOF) {
+			return newBadRequestError("body must not be empty")
+		}
+
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			return newBadRequestError("body must not be larger than %d bytes", maxBodyBytes)
+		}
+
+		if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			return newBadRequestError("body contains unknown key %s", name)
+		}
+
+		if _, ok := errors.AsType[*json.InvalidUnmarshalError](err); ok {
+			panic(err)
+		}
+
+		return err
 	}
 
 	// A second Decode must hit EOF, otherwise the body held extra data.
@@ -91,8 +89,7 @@ func (app *application) readJSONOrFail(w http.ResponseWriter, r *http.Request, d
 		return true
 	}
 
-	var bre *badRequestError
-	if errors.As(err, &bre) {
+	if bre, ok := errors.AsType[*badRequestError](err); ok {
 		app.badRequestResponse(w, r, bre)
 	} else {
 		app.serverErrorResponse(w, r, err)

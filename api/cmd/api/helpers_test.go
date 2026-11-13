@@ -121,8 +121,7 @@ func TestReadJSON(t *testing.T) {
 			if err == nil {
 				t.Fatalf("expected error %q, got nil", tt.wantErr)
 			}
-			var bre *badRequestError
-			if !errors.As(err, &bre) {
+			if _, ok := errors.AsType[*badRequestError](err); !ok {
 				t.Fatalf("error %T is not a *badRequestError", err)
 			}
 			if err.Error() != tt.wantErr {
