@@ -12,6 +12,20 @@ import (
 	"testing"
 )
 
+func TestBadRequestError(t *testing.T) {
+	app := newTestApp()
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/posts", nil)
+	rec := httptest.NewRecorder()
+
+	app.badRequestResponse(rec, req, newBadRequestError("body must not be empty"))
+
+	assertProblem(t, rec, problemDetails{
+		Type: "about:blank", Title: "Bad Request", Status: 400,
+		Detail: "body must not be empty", Instance: "/v1/posts",
+	})
+}
+
 func TestServerError(t *testing.T) {
 	var logs bytes.Buffer
 	app := &application{logger: slog.New(slog.NewTextHandler(&logs, nil))}

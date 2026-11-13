@@ -6,13 +6,22 @@ import (
 )
 
 // problemDetails is an RFC 9457 problem details response body.
-
 type problemDetails struct {
 	Type     string `json:"type"`
 	Title    string `json:"title"`
 	Status   int    `json:"status"`
 	Detail   string `json:"detail,omitempty"`
 	Instance string `json:"instance,omitempty"`
+}
+
+type badRequestError struct{ msg string }
+
+func (e *badRequestError) Error() string {
+	return e.msg
+}
+
+func newBadRequestError(format string, args ...any) *badRequestError {
+	return &badRequestError{msg: fmt.Sprintf(format, args...)}
 }
 
 func (app *application) logError(r *http.Request, err error) {
@@ -62,6 +71,16 @@ func (app *application) methodNotAllowedResponse(w http.ResponseWriter, r *http.
 		Title:    http.StatusText(http.StatusMethodNotAllowed),
 		Status:   http.StatusMethodNotAllowed,
 		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
+
+func (app *application) badRequestResponse(w http.ResponseWriter, r *http.Request, err *badRequestError) {
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusBadRequest),
+		Status:   http.StatusBadRequest,
+		Detail:   err.Error(),
 		Instance: r.URL.Path,
 	})
 }
