@@ -5,9 +5,10 @@ import (
 )
 
 func (app *application) healthcheckHandler(w http.ResponseWriter, r *http.Request) {
-	js := `{"status": "ok"}`
-	w.Header().Set("Content-Type", "application/json")
-	_, err := w.Write([]byte(js))
+	data := map[string]string{
+		"status": "ok",
+	}
+	err := app.writeJSON(w, http.StatusOK, data, nil)
 	if err != nil {
 		app.logger.Error("write health check response", "err", err)
 	}

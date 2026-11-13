@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -15,15 +16,16 @@ func TestHealthCheck(t *testing.T) {
 
 	app.routes().ServeHTTP(response, request)
 
-	got := response.Body.String()
-	want := `{"status": "ok"}`
-
-	if got != want {
-		t.Errorf("got %q, want %q", got, want)
+	var body map[string]string
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body["status"] != "ok" {
+		t.Errorf("status = %q, want %q", body["status"], "ok")
 	}
 
-	got = response.Header().Get("Content-Type")
-	want = "application/json"
+	got := response.Header().Get("Content-Type")
+	want := "application/json"
 	if got != want {
 		t.Errorf("Content-Type = %q, want %q", got, want)
 	}
