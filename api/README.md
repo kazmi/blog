@@ -41,6 +41,52 @@ Try it:
 curl -i localhost:4000/healthz
 ```
 
+## Error responses
+
+Errors follow [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (problem details) and are sent with `Content-Type: application/problem+json`. Successful responses are plain JSON with no envelope.
+
+| Member     | Description                                                       |
+|------------|-------------------------------------------------------------------|
+| `type`     | Identifies the kind of problem. Currently always `about:blank`    |
+| `title`    | The standard HTTP status phrase                                   |
+| `status`   | The HTTP status code                                              |
+| `detail`   | An explanation specific to this request                           |
+| `instance` | The request path                                                  |
+
+Unknown routes return 404:
+
+```sh
+curl -i localhost:4000/nope
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "The requested resource could not be found.",
+  "instance": "/nope"
+}
+```
+
+A wrong method returns 405 with an `Allow` header listing the supported methods:
+
+```sh
+curl -i -X DELETE localhost:4000/healthz
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Method Not Allowed",
+  "status": 405,
+  "detail": "DELETE is not supported on /healthz",
+  "instance": "/healthz"
+}
+```
+
+Server errors return 500 with a generic `detail`. The underlying error is written to the log and is never included in the response.
+
 ## Configuration
 
 The API is configured with environment variables.
