@@ -8,6 +8,10 @@ import (
 
 func (app *application) routes() http.Handler {
 	router := httprouter.New()
+
+	router.NotFound = http.HandlerFunc(app.notFoundResponse)
+	router.MethodNotAllowed = http.HandlerFunc(app.methodNotAllowedResponse)
+
 	router.HandlerFunc(http.MethodGet, "/healthz", app.healthcheckHandler)
 	return router
 }

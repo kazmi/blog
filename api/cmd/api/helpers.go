@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-func (app *application) writeJSON(w http.ResponseWriter, status int, data any, headers http.Header) error {
+func (app *application) write(w http.ResponseWriter, status int, contentType string, data any, headers http.Header) error {
 
 	js, err := json.Marshal(data)
 	if err != nil {
@@ -20,8 +20,12 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data any, h
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(status)
 	_, err = w.Write(js)
 	return err
+}
+
+func (app *application) writeJSON(w http.ResponseWriter, status int, data any, headers http.Header) error {
+	return app.write(w, status, "application/json", data, headers)
 }

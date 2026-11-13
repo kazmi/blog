@@ -1,0 +1,67 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+)
+
+// problemDetails is an RFC 9457 problem details response body.
+
+type problemDetails struct {
+	Type     string `json:"type"`
+	Title    string `json:"title"`
+	Status   int    `json:"status"`
+	Detail   string `json:"detail,omitempty"`
+	Instance string `json:"instance,omitempty"`
+}
+
+func (app *application) logError(r *http.Request, err error) {
+	var (
+		method = r.Method
+		uri    = r.URL.RequestURI()
+	)
+
+	app.logger.Error(err.Error(), "method", method, "uri", uri)
+}
+
+func (app *application) errorResponse(w http.ResponseWriter, r *http.Request, p problemDetails) {
+	err := app.write(w, p.Status, "application/problem+json", p, nil)
+	if err != nil {
+		app.logError(r, err)
+	}
+}
+
+func (app *application) serverErrorResponse(w http.ResponseWriter, r *http.Request, err error) {
+	app.logError(r, err)
+
+	detail := "The server encountered a problem and could not process your request"
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusInternalServerError),
+		Status:   http.StatusInternalServerError,
+		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
+
+func (app *application) notFoundResponse(w http.ResponseWriter, r *http.Request) {
+	detail := "The requested resource could not be found."
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusNotFound),
+		Status:   http.StatusNotFound,
+		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
+
+func (app *application) methodNotAllowedResponse(w http.ResponseWriter, r *http.Request) {
+	detail := fmt.Sprintf("%s is not supported on %s", r.Method, r.URL.Path)
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusMethodNotAllowed),
+		Status:   http.StatusMethodNotAllowed,
+		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
