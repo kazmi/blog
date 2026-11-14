@@ -84,3 +84,16 @@ func (app *application) badRequestResponse(w http.ResponseWriter, r *http.Reques
 		Instance: r.URL.Path,
 	})
 }
+
+func (app *application) serviceUnavailableResponse(w http.ResponseWriter, r *http.Request, err error) {
+	app.logError(r, err)
+
+	detail := "The service is not ready to handle requests."
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusServiceUnavailable),
+		Status:   http.StatusServiceUnavailable,
+		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
