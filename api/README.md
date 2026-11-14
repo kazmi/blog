@@ -5,6 +5,7 @@ Backend REST API for the blog, written in Go.
 ## Requirements
 
 - Go 1.27 or later
+- [golang-migrate](https://github.com/golang-migrate/migrate) CLI, to run database migrations (`brew install golang-migrate`)
 
 ## Commands
 
@@ -12,13 +13,19 @@ Run all commands from the `api/` directory.
 
 ```sh
 # Start the server (default port 4000)
-go run ./cmd/api
+make run
 
 # Start on another port
-PORT=8080 go run ./cmd/api
+PORT=8080 make run
 
-# Run the tests
-go test ./...
+# Build the binary to bin/api
+make build
+
+# Run the tests (with the race detector)
+make test
+
+# Run the linter
+make lint
 
 # Run the tests with coverage
 go test -cover ./...
@@ -28,6 +35,8 @@ gofmt -l .
 go vet ./...
 go mod tidy
 ```
+
+The `Makefile` also has `migrate-up` and `migrate-down`; see [Migrations](#migrations).
 
 ## Endpoints
 
@@ -136,6 +145,41 @@ cp .env.example .env
 ```
 
 On startup the API loads `.env` if it exists. Variables already set in the environment take precedence over the file. In production there is no `.env` file, and the variables come from the environment.
+
+## Migrations
+
+The database schema is managed with [golang-migrate](https://github.com/golang-migrate/migrate). Migrations are numbered pairs of SQL files in `migrations/`, such as `000001_create_users_table.up.sql` and `000001_create_users_table.down.sql`.
+
+The `down` files are for local development, to undo and redo a migration while you work on it. Once a migration has been merged, don't edit it. Fix mistakes with a new migration. A `down` migration that drops a table also deletes its data, so don't rely on it in production.
+
+Apply all pending migrations to the Compose database:
+
+```sh
+# From the repository root: start Postgres
+docker compose up -d postgres
+
+# From api/
+make migrate-up
+```
+
+`make` reads `DATABASE_URL` from `.env`. The URL in `.env.example` ends with `?sslmode=disable`, because the local Postgres has no SSL and the migrate CLI requires it by default. Running `make migrate-up` again when nothing is pending prints `no change`.
+
+Undo the most recent migration:
+
+```sh
+make migrate-down
+```
+
+This runs `down 1`, so only one migration is undone. To start again from a clean local database, run `docker compose down -v` from the repository root, which deletes the Postgres volume, then apply the migrations again.
+
+Create a new migration:
+
+```sh
+migrate create -seq -ext=.sql -dir=./migrations create_posts_table
+```
+
+This creates an empty `up` and `down` file with the next sequence number.
+
 ## Project structure
 
 ```
@@ -144,10 +188,11 @@ api/
 ├── cmd/
 │   └── api/                       # application entrypoint, routes and handlers
 ├── internal/                      # reusable packages (empty for now)
-├── migrations/                    # SQL migration files (empty for now)
+├── migrations/                    # SQL migration files (golang-migrate, up/down pairs)
 ├── remote/                        # production server config and setup scripts (empty for now)
 ├── go.mod                         # module: github.com/kazmi/blog/api
 ├── go.sum
+├── Makefile                       # build, run, test, lint and migration commands
 ├── .env.example                   # template for local environment variables
 ├── .gitignore
 └── README.md
@@ -158,5 +203,5 @@ api/
 - **`bin/`** holds compiled binaries, for example from `go build -o bin/api ./cmd/api`. It is build output and is git-ignored.
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
 - **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. The code in `cmd/api` imports packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
-- **`migrations/`** contains the SQL migration files for the database.
+- **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
 - **`remote/`** contains configuration files and setup scripts for the production server.
