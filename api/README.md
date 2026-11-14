@@ -31,15 +31,19 @@ go mod tidy
 
 ## Endpoints
 
-| Method | Path       | Description  |
-|--------|------------|--------------|
-| GET    | `/healthz` | Health check |
+| Method | Path       | Description                                                     |
+|--------|------------|-----------------------------------------------------------------|
+| GET    | `/healthz` | Liveness check. Returns 200 while the process is running        |
+| GET    | `/readyz`  | Readiness check. Returns 200 if the database responds, else 503 |
 
-Try it:
+Try them:
 
 ```sh
 curl -i localhost:4000/healthz
+curl -i localhost:4000/readyz
 ```
+
+`/healthz` never touches the database, so a database outage doesn't make the API look dead. `/readyz` pings the database with a 2-second timeout.
 
 ## Error responses
 
@@ -101,14 +105,29 @@ Request bodies must be a single JSON value of at most 1 MB. Empty, malformed, mi
 
 Server errors return 500 with a generic `detail`. The underlying error is written to the log and is never included in the response.
 
+`/readyz` returns 503 when the database can't be reached. The `detail` is generic here too, because connection errors can contain host and database names.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "The service is not ready to handle requests.",
+  "instance": "/readyz"
+}
+```
+
 ## Configuration
 
 The API is configured with environment variables.
 
-| Variable  | Default       | Description                                |
-|-----------|---------------|--------------------------------------------|
-| `PORT`    | `4000`        | API server port (1-65535)                  |
-| `APP_ENV` | `development` | Environment (`development`/`production`)   |
+| Variable       | Default       | Description                                          |
+|----------------|---------------|------------------------------------------------------|
+| `PORT`         | `4000`        | API server port (1-65535)                            |
+| `APP_ENV`      | `development` | Environment (`development`/`production`)             |
+| `DATABASE_URL` | none          | Postgres connection string. **Required**             |
+
+`DATABASE_URL` looks like `postgresql://user:password@host:5432/dbname`. The API exits at startup if it is missing or if the database can't be reached within 5 seconds. When using the Compose database, the user, password and database name must match the root `.env`.
 
 For local development, copy the example file and edit it:
 
@@ -117,7 +136,6 @@ cp .env.example .env
 ```
 
 On startup the API loads `.env` if it exists. Variables already set in the environment take precedence over the file. In production there is no `.env` file, and the variables come from the environment.
-
 ## Project structure
 
 ```
