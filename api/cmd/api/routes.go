@@ -13,5 +13,6 @@ func (app *application) routes() http.Handler {
 	router.MethodNotAllowed = http.HandlerFunc(app.methodNotAllowedResponse)
 
 	router.HandlerFunc(http.MethodGet, "/healthz", app.healthcheckHandler)
+	router.HandlerFunc(http.MethodGet, "/readyz", app.readyzHandler)
 	return router
 }
