@@ -36,7 +36,7 @@ go vet ./...
 go mod tidy
 ```
 
-The `Makefile` also has `migrate-up` and `migrate-down`; see [Migrations](#migrations).
+The `Makefile` also has `migrate-up`, `migrate-down` and `seed`; see [Migrations](#migrations), [Seeding](#seeding) and [Testing](#testing).
 
 ## Endpoints
 
@@ -180,14 +180,68 @@ migrate create -seq -ext=.sql -dir=./migrations create_posts_table
 
 This creates an empty `up` and `down` file with the next sequence number.
 
+## Seeding
+
+The API has a single author, and no registration endpoint. The `seed` command creates that account. Run it once after applying the migrations:
+
+```sh
+make seed
+```
+
+It reads these variables, from `.env` or the environment:
+
+| Variable            | Description                                                |
+|---------------------|------------------------------------------------------------|
+| `DATABASE_URL`      | Postgres connection string                                 |
+| `SEED_EMAIL`        | The author's email address, a plain address with no name   |
+| `SEED_PASSWORD`     | The author's password, at most 72 bytes (the bcrypt limit) |
+| `SEED_DISPLAY_NAME` | The name shown on posts                                    |
+
+`.env.example` contains placeholder values. Replace them with your own before running the command.
+
+The password is stored as a bcrypt hash, and the command never prints it. Emails are unique regardless of case. If a user with that email already exists, the command fails with an error and changes nothing.
+
+## Testing
+
+```sh
+make test
+```
+
+This runs `go test -race ./...`. Most tests need nothing else. The integration tests, which cover the `users` model and the seed command, run against a real Postgres and need `TEST_DATABASE_URL`:
+
+```sh
+# From the repository root: start Postgres
+docker compose up -d postgres
+
+# From api/: the Makefile loads .env, which sets TEST_DATABASE_URL
+make test
+```
+
+Each integration test creates its own throwaway database (`test_<random>`) on the server that `TEST_DATABASE_URL` points to, applies the migrations to it, and drops it when the test finishes. Your development database is never touched, and tests don't depend on each other. The user in the URL needs permission to create databases, which the Compose user has.
+
+If `TEST_DATABASE_URL` is not set, the integration tests are skipped. Running `go test` directly does not read `.env`, so the integration tests are skipped unless you export the variable yourself:
+
+```sh
+set -a; source .env; set +a
+go test ./...
+```
+
+Skipped tests still report as passing. To see which ones were skipped, run `go test -v ./...` and look for `SKIP`.
+
+In CI, the workflow starts a Postgres service container and sets `TEST_DATABASE_URL`. If the variable is missing there, the integration tests fail and don't skip.
+
 ## Project structure
 
 ```
 api/
 ├── bin/                           # compiled binaries (build output, git-ignored)
 ├── cmd/
-│   └── api/                       # application entrypoint, routes and handlers
-├── internal/                      # reusable packages (empty for now)
+│   ├── api/                       # application entrypoint, routes and handlers
+│   └── seed/                      # command that creates the author account
+├── internal/
+│   ├── auth/                      # password hashing
+│   ├── data/                      # database models (users)
+│   └── testdb/                    # throwaway Postgres databases for tests
 ├── migrations/                    # SQL migration files (golang-migrate, up/down pairs)
 ├── remote/                        # production server config and setup scripts (empty for now)
 ├── go.mod                         # module: github.com/kazmi/blog/api
@@ -202,6 +256,7 @@ api/
 
 - **`bin/`** holds compiled binaries, for example from `go build -o bin/api ./cmd/api`. It is build output and is git-ignored.
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
-- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. The code in `cmd/api` imports packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
+- **`cmd/seed/`** is a separate command that creates the author account. See [Seeding](#seeding).
+- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing), `data` (database models) and `testdb` (the test database helper). Both `cmd/api` and `cmd/seed` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
 - **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
 - **`remote/`** contains configuration files and setup scripts for the production server.
