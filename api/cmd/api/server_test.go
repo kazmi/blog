@@ -2,20 +2,11 @@ package main
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"testing"
 	"time"
 )
-
-func newTestApp() *application {
-	return &application{
-		config: config{env: "test"},
-		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	}
-}
 
 func TestServeGracefulShutdown(t *testing.T) {
 	app := newTestApp()
