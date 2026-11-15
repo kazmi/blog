@@ -8,7 +8,12 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-const issuer = "blog-api"
+const (
+	issuer = "blog-api"
+
+	// MinSecretBytes is the shortest signing secret accepted for HS256.
+	MinSecretBytes = 32
+)
 
 var (
 	ErrInvalidToken = errors.New("invalid token")
@@ -22,8 +27,8 @@ type TokenMaker struct {
 }
 
 func NewTokenMaker(secret string, ttl time.Duration) (*TokenMaker, error) {
-	if len(secret) < 32 {
-		return nil, errors.New("jwt secret must be at least 32 bytes")
+	if len(secret) < MinSecretBytes {
+		return nil, fmt.Errorf("jwt secret must be at least %d bytes", MinSecretBytes)
 	}
 	if ttl <= 0 {
 		return nil, errors.New("jwt ttl must be positive")

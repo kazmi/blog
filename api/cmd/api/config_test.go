@@ -1,8 +1,16 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
 
-const testDSN = "postgresql://blog:secret@localhost:5432/blog"
+	"github.com/kazmi/blog/api/internal/auth"
+)
+
+const (
+	testDSN    = "postgresql://blog:secret@localhost:5432/blog"
+	testSecret = "0123456789abcdef0123456789abcdef" // 32 bytes, the minimum
+)
 
 func TestLoadConfig(t *testing.T) {
 	tests := []struct {
@@ -13,21 +21,23 @@ func TestLoadConfig(t *testing.T) {
 	}{
 		{
 			name: "defaults",
-			want: config{port: 4000, env: "development", db: dbConfig{dsn: testDSN}},
+			want: config{port: 4000, env: "development", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret}},
 		},
 		{
 			name: "overrides",
 			env:  map[string]string{"PORT": "8080", "APP_ENV": "production"},
-			want: config{port: 8080, env: "production", db: dbConfig{dsn: testDSN}},
+			want: config{port: 8080, env: "production", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret}},
 		},
 		{
 			name: "custom database url",
 			env:  map[string]string{"DATABASE_URL": "postgresql://other@db:5432/x"},
-			want: config{port: 4000, env: "development", db: dbConfig{dsn: "postgresql://other@db:5432/x"}},
+			want: config{port: 4000, env: "development", db: dbConfig{dsn: "postgresql://other@db:5432/x"}, jwt: jwtConfig{secret: testSecret}},
 		},
 		{name: "port not a number", env: map[string]string{"PORT": "abc"}, wantErr: true},
 		{name: "port out of range", env: map[string]string{"PORT": "70000"}, wantErr: true},
 		{name: "missing database url", env: map[string]string{"DATABASE_URL": ""}, wantErr: true},
+		{name: "missing jwt secret", env: map[string]string{"JWT_SECRET": ""}, wantErr: true},
+		{name: "jwt secret one byte short", env: map[string]string{"JWT_SECRET": strings.Repeat("x", auth.MinSecretBytes-1)}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -35,6 +45,7 @@ func TestLoadConfig(t *testing.T) {
 			t.Setenv("PORT", "")
 			t.Setenv("APP_ENV", "")
 			t.Setenv("DATABASE_URL", testDSN)
+			t.Setenv("JWT_SECRET", testSecret)
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
