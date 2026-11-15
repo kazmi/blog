@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -23,6 +24,61 @@ func TestBadRequestError(t *testing.T) {
 	assertProblem(t, rec, problemDetails{
 		Type: "about:blank", Title: "Bad Request", Status: 400,
 		Detail: "body must not be empty", Instance: "/v1/posts",
+	})
+}
+
+func TestInvalidCredentials(t *testing.T) {
+	app := newTestApp()
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
+	rec := httptest.NewRecorder()
+
+	app.invalidCredentialsResponse(rec, req)
+
+	assertProblem(t, rec, problemDetails{
+		Type: "about:blank", Title: "Unauthorized", Status: 401,
+		Detail: "Invalid email or password", Instance: "/v1/auth/login",
+	})
+}
+
+func TestFailedValidation(t *testing.T) {
+	app := newTestApp()
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
+	rec := httptest.NewRecorder()
+
+	errs := []validationError{
+		{Pointer: "#/email", Detail: "must be provided"},
+		{Pointer: "#/password", Detail: "must be provided"},
+	}
+
+	app.failedValidationResponse(rec, req, errs)
+
+	var raw struct {
+		Errors []struct {
+			Pointer string `json:"pointer"`
+			Detail  string `json:"detail"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(raw.Errors) != len(errs) {
+		t.Fatalf("got %d errors, want %d", len(raw.Errors), len(errs))
+	}
+	for i, want := range errs {
+		if raw.Errors[i].Pointer != want.Pointer || raw.Errors[i].Detail != want.Detail {
+			t.Errorf("errors[%d] = %+v, want %+v", i, raw.Errors[i], want)
+		}
+	}
+
+	assertProblem(t, rec, problemDetails{
+		Type:     validationErrorType,
+		Title:    "Unprocessable Entity",
+		Status:   422,
+		Detail:   "Validation errors",
+		Instance: "/v1/auth/login",
+		Errors:   errs,
 	})
 }
 
@@ -81,6 +137,16 @@ func TestRouterErrors(t *testing.T) {
 			},
 			wantAllow: "GET, OPTIONS",
 		},
+		{
+			name:   "wrong method on login",
+			method: http.MethodGet,
+			path:   "/v1/auth/login",
+			want: problemDetails{
+				Type: "about:blank", Title: "Method Not Allowed", Status: 405,
+				Detail: "GET is not supported on /v1/auth/login", Instance: "/v1/auth/login",
+			},
+			wantAllow: "OPTIONS, POST",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -112,7 +178,7 @@ func assertProblem(t testing.TB, rec *httptest.ResponseRecorder, want problemDet
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %+v, want %+v", got, want)
 	}
 }

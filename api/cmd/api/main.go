@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"github.com/kazmi/blog/api/internal/auth"
+	"github.com/kazmi/blog/api/internal/data"
 )
 
 const accessTokenTTL = 15 * time.Minute
@@ -22,6 +23,8 @@ type application struct {
 	logger *slog.Logger
 	db     *pgxpool.Pool
 	tokens *auth.TokenMaker
+	hasher *auth.Hasher
+	models data.Models
 }
 
 func main() {
@@ -53,11 +56,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	hasher, err := auth.NewHasher(auth.DefaultCost)
+	if err != nil {
+		logger.Error("create hasher", "error", err)
+		os.Exit(1)
+	}
+
 	app := &application{
 		config: cfg,
 		logger: logger,
 		db:     db,
 		tokens: tokens,
+		hasher: hasher,
+		models: data.NewModels(db),
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.port)))

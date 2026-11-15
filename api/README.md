@@ -40,10 +40,11 @@ The `Makefile` also has `migrate-up`, `migrate-down` and `seed`; see [Migrations
 
 ## Endpoints
 
-| Method | Path       | Description                                                     |
-|--------|------------|-----------------------------------------------------------------|
-| GET    | `/healthz` | Liveness check. Returns 200 while the process is running        |
-| GET    | `/readyz`  | Readiness check. Returns 200 if the database responds, else 503 |
+| Method | Path             | Description                                                     |
+|--------|------------------|-----------------------------------------------------------------|
+| GET    | `/healthz`       | Liveness check. Returns 200 while the process is running        |
+| GET    | `/readyz`        | Readiness check. Returns 200 if the database responds, else 503 |
+| POST   | `/v1/auth/login` | Exchange an email and password for a JWT access token           |
 
 Try them:
 
@@ -60,11 +61,12 @@ Errors follow [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (problem detail
 
 | Member     | Description                                                       |
 |------------|-------------------------------------------------------------------|
-| `type`     | Identifies the kind of problem. Currently always `about:blank`    |
+| `type`     | Identifies the kind of problem. `about:blank` unless stated below |
 | `title`    | The standard HTTP status phrase                                   |
 | `status`   | The HTTP status code                                              |
 | `detail`   | An explanation specific to this request                           |
 | `instance` | The request path                                                  |
+| `errors`   | Field-level problems, only for validation errors (see below)      |
 
 Unknown routes return 404:
 
@@ -123,6 +125,28 @@ Server errors return 500 with a generic `detail`. The underlying error is writte
   "status": 503,
   "detail": "The service is not ready to handle requests.",
   "instance": "/readyz"
+}
+```
+
+### Validation errors
+
+A request body that is valid JSON but contains invalid values returns 422. The `errors` member lists each problem with a `pointer` to the field in the request body (a JSON Pointer in URI fragment form, such as `#/email`) and a `detail` message.
+
+```sh
+curl -i -X POST localhost:4000/v1/auth/login -d '{"email":"","password":""}'
+```
+
+```json
+{
+  "type": "https://github.com/kazmi/blog/blob/main/api/README.md#validation-errors",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "Validation errors",
+  "instance": "/v1/auth/login",
+  "errors": [
+    { "pointer": "#/email", "detail": "must be provided" },
+    { "pointer": "#/password", "detail": "must be provided" }
+  ]
 }
 ```
 

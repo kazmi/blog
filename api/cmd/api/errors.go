@@ -5,13 +5,21 @@ import (
 	"net/http"
 )
 
+const validationErrorType = "https://github.com/kazmi/blog/blob/main/api/README.md#validation-errors"
+
+type validationError struct {
+	Detail  string `json:"detail"`
+	Pointer string `json:"pointer"`
+}
+
 // problemDetails is an RFC 9457 problem details response body.
 type problemDetails struct {
-	Type     string `json:"type"`
-	Title    string `json:"title"`
-	Status   int    `json:"status"`
-	Detail   string `json:"detail,omitempty"`
-	Instance string `json:"instance,omitempty"`
+	Type     string            `json:"type"`
+	Title    string            `json:"title"`
+	Status   int               `json:"status"`
+	Detail   string            `json:"detail,omitempty"`
+	Instance string            `json:"instance,omitempty"`
+	Errors   []validationError `json:"errors,omitempty"`
 }
 
 type badRequestError struct{ msg string }
@@ -82,6 +90,28 @@ func (app *application) badRequestResponse(w http.ResponseWriter, r *http.Reques
 		Status:   http.StatusBadRequest,
 		Detail:   err.Error(),
 		Instance: r.URL.Path,
+	})
+}
+
+func (app *application) invalidCredentialsResponse(w http.ResponseWriter, r *http.Request) {
+	detail := "Invalid email or password"
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusUnauthorized),
+		Status:   http.StatusUnauthorized,
+		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
+
+func (app *application) failedValidationResponse(w http.ResponseWriter, r *http.Request, errs []validationError) {
+	app.errorResponse(w, r, problemDetails{
+		Type:     validationErrorType,
+		Title:    http.StatusText(http.StatusUnprocessableEntity),
+		Status:   http.StatusUnprocessableEntity,
+		Detail:   "Validation errors",
+		Instance: r.URL.Path,
+		Errors:   errs,
 	})
 }
 
