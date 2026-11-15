@@ -137,6 +137,16 @@ func TestRouterErrors(t *testing.T) {
 			},
 			wantAllow: "GET, OPTIONS",
 		},
+		{
+			name:   "wrong method on login",
+			method: http.MethodGet,
+			path:   "/v1/auth/login",
+			want: problemDetails{
+				Type: "about:blank", Title: "Method Not Allowed", Status: 405,
+				Detail: "GET is not supported on /v1/auth/login", Instance: "/v1/auth/login",
+			},
+			wantAllow: "OPTIONS, POST",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

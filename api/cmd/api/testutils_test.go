@@ -3,11 +3,68 @@ package main
 import (
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/kazmi/blog/api/internal/auth"
+	"github.com/kazmi/blog/api/internal/data"
+	"github.com/kazmi/blog/api/internal/testdb"
+	"golang.org/x/crypto/bcrypt"
 )
+
+func newTestHasher(t testing.TB) *auth.Hasher {
+	t.Helper()
+
+	h, err := auth.NewHasher(bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("NewHasher: %v", err)
+	}
+	return h
+}
+
+func createTestUser(t *testing.T, app *application, email, password string) *data.User {
+	t.Helper()
+
+	hash, err := app.hasher.Hash(password)
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	user := &data.User{DisplayName: "Test Author", Email: email, PasswordHash: hash}
+	if err := app.models.Users.Insert(t.Context(), user); err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	return user
+}
 
 func newTestApp() *application {
 	return &application{
 		config: config{env: "test"},
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
+}
+
+func newTestAppWithDB(t *testing.T) *application {
+	t.Helper()
+
+	pool := testdb.New(t)
+	tokens, err := auth.NewTokenMaker(testSecret, accessTokenTTL) // testSecret is in config_test.go
+	if err != nil {
+		t.Fatalf("NewTokenMaker: %v", err)
+	}
+
+	app := newTestApp()
+	app.db = pool
+	app.models = data.NewModels(pool)
+	app.hasher = newTestHasher(t)
+	app.tokens = tokens
+	return app
+}
+
+func postJSON(app *application, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	res := httptest.NewRecorder()
+	app.routes().ServeHTTP(res, req)
+	return res
 }
