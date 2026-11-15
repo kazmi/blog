@@ -19,13 +19,18 @@ const (
 )
 
 func main() {
-	if err := run(); err != nil {
+	hasher, err := auth.NewHasher(auth.DefaultCost)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "seed: ", err)
+		os.Exit(1)
+	}
+	if err := run(hasher); err != nil {
 		fmt.Fprintln(os.Stderr, "seed: ", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(hasher *auth.Hasher) error {
 	_ = godotenv.Load()
 
 	email := os.Getenv("SEED_EMAIL")
@@ -62,7 +67,7 @@ func run() error {
 		return fmt.Errorf("connect to the database: %w", err)
 	}
 
-	hash, err := auth.HashPassword(password)
+	hash, err := hasher.Hash(password)
 	if err != nil {
 		return fmt.Errorf("hash password: %w", err)
 	}

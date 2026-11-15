@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -16,11 +15,6 @@ const (
 	testPassword = "a-long-enough-password"
 	testName     = "Author"
 )
-
-func TestMain(m *testing.M) {
-	auth.Cost = bcrypt.MinCost
-	os.Exit(m.Run())
-}
 
 // setSeedEnv sets every variable run() reads, so tests never depend on the
 // shell. The default DATABASE_URL points at nothing, so a test that gets past
@@ -43,6 +37,16 @@ func setSeedEnv(t *testing.T, overrides map[string]string) {
 	}
 }
 
+func newTestHasher(t *testing.T) *auth.Hasher {
+	t.Helper()
+
+	h, err := auth.NewHasher(bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("NewHasher: %v", err)
+	}
+	return h
+}
+
 func TestRunValidation(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -60,7 +64,7 @@ func TestRunValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setSeedEnv(t, tt.env)
 
-			err := run()
+			err := run(newTestHasher(t))
 			if err == nil {
 				t.Fatal("expected an error, got nil")
 			}
@@ -75,7 +79,8 @@ func TestRunCreatesUser(t *testing.T) {
 	pool := testdb.New(t)
 	setSeedEnv(t, map[string]string{"DATABASE_URL": pool.Config().ConnString()})
 
-	if err := run(); err != nil {
+	hasher := newTestHasher(t)
+	if err := run(hasher); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 
@@ -89,7 +94,7 @@ func TestRunCreatesUser(t *testing.T) {
 	if user.PasswordHash == testPassword {
 		t.Error("the password was stored in plain text")
 	}
-	if !auth.CheckPassword(user.PasswordHash, testPassword) {
+	if !hasher.Check(user.PasswordHash, testPassword) {
 		t.Error("the stored hash does not match the seeded password")
 	}
 }
@@ -98,11 +103,12 @@ func TestRunDuplicateUser(t *testing.T) {
 	pool := testdb.New(t)
 	setSeedEnv(t, map[string]string{"DATABASE_URL": pool.Config().ConnString()})
 
-	if err := run(); err != nil {
+	hasher := newTestHasher(t)
+	if err := run(hasher); err != nil {
 		t.Fatalf("first run: %v", err)
 	}
 
-	err := run()
+	err := run(hasher)
 	if err == nil {
 		t.Fatal("second run: expected an error, got nil")
 	}

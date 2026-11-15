@@ -135,8 +135,11 @@ The API is configured with environment variables.
 | `PORT`         | `4000`        | API server port (1-65535)                            |
 | `APP_ENV`      | `development` | Environment (`development`/`production`)             |
 | `DATABASE_URL` | none          | Postgres connection string. **Required**             |
+| `JWT_SECRET`   | none          | Token signing secret, 32+ bytes. **Required**        |
 
 `DATABASE_URL` looks like `postgresql://user:password@host:5432/dbname`. The API exits at startup if it is missing or if the database can't be reached within 5 seconds. When using the Compose database, the user, password and database name must match the root `.env`.
+
+`JWT_SECRET` is the key that signs access tokens. Generate one with `openssl rand -base64 48`. The API exits at startup if it is missing or shorter than 32 bytes. Use a different secret in each environment, because anyone who has it can create valid tokens.
 
 For local development, copy the example file and edit it:
 
@@ -239,7 +242,7 @@ api/
 │   ├── api/                       # application entrypoint, routes and handlers
 │   └── seed/                      # command that creates the author account
 ├── internal/
-│   ├── auth/                      # password hashing
+│   ├── auth/                      # password hashing and JWT tokens
 │   ├── data/                      # database models (users)
 │   └── testdb/                    # throwaway Postgres databases for tests
 ├── migrations/                    # SQL migration files (golang-migrate, up/down pairs)
@@ -257,6 +260,6 @@ api/
 - **`bin/`** holds compiled binaries, for example from `go build -o bin/api ./cmd/api`. It is build output and is git-ignored.
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
 - **`cmd/seed/`** is a separate command that creates the author account. See [Seeding](#seeding).
-- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing), `data` (database models) and `testdb` (the test database helper). Both `cmd/api` and `cmd/seed` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
+- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models) and `testdb` (the test database helper). Both `cmd/api` and `cmd/seed` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
 - **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
 - **`remote/`** contains configuration files and setup scripts for the production server.

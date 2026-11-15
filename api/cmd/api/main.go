@@ -12,12 +12,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
+	"github.com/kazmi/blog/api/internal/auth"
 )
+
+const accessTokenTTL = 15 * time.Minute
 
 type application struct {
 	config config
 	logger *slog.Logger
 	db     *pgxpool.Pool
+	tokens *auth.TokenMaker
 }
 
 func main() {
@@ -43,10 +47,17 @@ func main() {
 
 	logger.Info("database connection pool established")
 
+	tokens, err := auth.NewTokenMaker(cfg.jwt.secret, accessTokenTTL)
+	if err != nil {
+		logger.Error("create token maker", "error", err)
+		os.Exit(1)
+	}
+
 	app := &application{
 		config: cfg,
 		logger: logger,
 		db:     db,
+		tokens: tokens,
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.port)))
