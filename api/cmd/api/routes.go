@@ -16,5 +16,6 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodGet, "/readyz", app.readyzHandler)
 
 	router.HandlerFunc(http.MethodPost, "/v1/auth/login", app.loginHandler)
-	return router
+
+	return app.logRequests(router)
 }
