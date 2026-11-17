@@ -16,6 +16,7 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodGet, "/readyz", app.readyzHandler)
 
 	router.HandlerFunc(http.MethodPost, "/v1/auth/login", app.loginHandler)
+	router.HandlerFunc(http.MethodGet, "/v1/me", app.requireAuthentication(app.meHandler))
 
-	return app.logRequests(router)
+	return app.logRequests(app.authenticate(router))
 }

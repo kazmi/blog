@@ -7,6 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/kazmi/blog/api/internal/data"
 )
 
 func writeStatus(status int) http.HandlerFunc {
@@ -84,5 +88,138 @@ func TestLogRequestsDebugLevel(t *testing.T) {
 	}
 	if got["level"] != "DEBUG" {
 		t.Errorf("level = %v, want DEBUG", got["level"])
+	}
+}
+
+const (
+	invalidTokenDetail = "Invalid or expired authentication token"
+	requiredDetail     = "You must be authenticated to access this resource"
+)
+
+func signToken(t *testing.T, secret string, claims jwt.RegisteredClaims) string {
+	t.Helper()
+
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	if err != nil {
+		t.Fatalf("sign token: %v", err)
+	}
+	return token
+}
+
+func TestAuthenticate(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+
+	valid, err := app.tokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	claims := func(subject string, expiresIn time.Duration) jwt.RegisteredClaims {
+		now := time.Now()
+		return jwt.RegisteredClaims{
+			Subject:   subject,
+			Issuer:    "blog-api",
+			IssuedAt:  jwt.NewNumericDate(now.Add(-2 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(expiresIn)),
+		}
+	}
+	expired := signToken(t, testSecret, claims(user.ID.String(), -time.Hour))
+	notUUID := signToken(t, testSecret, claims("user-1", time.Hour))
+
+	tests := []struct {
+		name          string
+		path          string
+		authorization string
+		wantStatus    int
+		wantDetail    string // checked only for 401s
+	}{
+		{"public route without token", "/healthz", "", 200, ""},
+		{"protected route without token", "/v1/me", "", 401, requiredDetail},
+		{"valid token", "/v1/me", "Bearer " + valid, 200, ""},
+		{"wrong scheme", "/v1/me", "Basic abc", 401, invalidTokenDetail},
+		{"garbage token", "/v1/me", "Bearer not-a-jwt", 401, invalidTokenDetail},
+		{"expired token", "/v1/me", "Bearer " + expired, 401, invalidTokenDetail},
+		{"subject is not a uuid", "/v1/me", "Bearer " + notUUID, 401, invalidTokenDetail},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
+			if tt.authorization != "" {
+				req.Header.Set("Authorization", tt.authorization)
+			}
+			res := httptest.NewRecorder()
+
+			app.routes().ServeHTTP(res, req)
+
+			if tt.wantStatus != http.StatusUnauthorized {
+				if res.Code != tt.wantStatus {
+					t.Errorf("status = %d, want %d: %s", res.Code, tt.wantStatus, res.Body.String())
+				}
+				return
+			}
+
+			// Fails if the handler kept running after the 401 and wrote more output.
+			raw := res.Body.String()
+			var single problemDetails
+			if err := json.Unmarshal([]byte(raw), &single); err != nil {
+				t.Fatalf("body is not a single JSON document: %v\n%s", err, raw)
+			}
+			assertProblem(t, res, problemDetails{
+				Type: "about:blank", Title: "Unauthorized", Status: 401,
+				Detail: tt.wantDetail, Instance: tt.path,
+			})
+			if got := res.Header().Get("WWW-Authenticate"); got != "Bearer" {
+				t.Errorf("WWW-Authenticate = %q, want Bearer", got)
+			}
+		})
+	}
+}
+
+func TestAuthenticateRejectsDeletedUser(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+
+	token, err := app.tokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+	if _, err := app.db.Exec(t.Context(), "DELETE FROM users WHERE id = $1", user.ID); err != nil {
+		t.Fatalf("delete user: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res := httptest.NewRecorder()
+
+	app.routes().ServeHTTP(res, req)
+
+	assertProblem(t, res, problemDetails{
+		Type: "about:blank", Title: "Unauthorized", Status: 401,
+		Detail: invalidTokenDetail, Instance: "/v1/me",
+	})
+}
+
+func TestRequireAuthentication(t *testing.T) {
+	app := newTestApp()
+
+	called := false
+	h := app.requireAuthentication(func(w http.ResponseWriter, r *http.Request) { called = true })
+
+	// anonymous: blocked, and next is never called
+	res := httptest.NewRecorder()
+	h(res, httptest.NewRequest("GET", "/v1/me", nil))
+	if res.Code != http.StatusUnauthorized || called {
+		t.Errorf("anonymous: status = %d, called = %v, want 401 and false", res.Code, called)
+	}
+
+	// with a user: allowed through
+	req := app.contextSetUser(httptest.NewRequest("GET", "/v1/me", nil), &data.User{})
+	res = httptest.NewRecorder()
+	h(res, req)
+	if !called {
+		t.Error("handler was not called for an authenticated request")
 	}
 }
