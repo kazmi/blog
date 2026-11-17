@@ -96,3 +96,41 @@ func TestUserModelGetByEmailNotFound(t *testing.T) {
 		t.Errorf("err = %v, want ErrRecordNotFound", err)
 	}
 }
+
+func TestUserModelGetByID(t *testing.T) {
+	users := NewModels(testdb.New(t)).Users
+
+	u := newTestUser("a@example.com")
+	if err := users.Insert(t.Context(), u); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+
+	got, err := users.GetByID(t.Context(), u.ID)
+	if err != nil {
+		t.Fatalf("GetByID: %v", err)
+	}
+	if got.ID != u.ID {
+		t.Errorf("ID = %s, want %s", got.ID, u.ID)
+	}
+	if got.DisplayName != "Author" {
+		t.Errorf("DisplayName = %q, want %q", got.DisplayName, "Author")
+	}
+	if got.Email != "a@example.com" {
+		t.Errorf("Email = %q, want %q", got.Email, "a@example.com")
+	}
+	if got.PasswordHash != "not-a-real-hash" {
+		t.Errorf("PasswordHash = %q", got.PasswordHash)
+	}
+	if got.CreatedAt.IsZero() {
+		t.Error("CreatedAt was not scanned")
+	}
+}
+
+func TestUserModelGetByIDNotFound(t *testing.T) {
+	users := NewModels(testdb.New(t)).Users
+
+	_, err := users.GetByID(t.Context(), uuid.New())
+	if !errors.Is(err, ErrRecordNotFound) {
+		t.Errorf("err = %v, want ErrRecordNotFound", err)
+	}
+}

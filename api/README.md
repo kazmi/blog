@@ -45,6 +45,7 @@ The `Makefile` also has `migrate-up`, `migrate-down` and `seed`; see [Migrations
 | GET    | `/healthz`       | Liveness check. Returns 200 while the process is running        |
 | GET    | `/readyz`        | Readiness check. Returns 200 if the database responds, else 503 |
 | POST   | `/v1/auth/login` | Exchange an email and password for a JWT access token           |
+| GET    | `/v1/me`         | Return the current user. Needs `Authorization: Bearer <token>`  |
 
 Try them:
 

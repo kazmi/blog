@@ -49,6 +49,36 @@ func (m UserModel) Insert(ctx context.Context, u *User) error {
 	return nil
 }
 
+func (m UserModel) GetByID(ctx context.Context, id uuid.UUID) (*User, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, display_name, email, password_hash, created_at
+		FROM users
+		WHERE id = $1`
+
+	var u User
+
+	err := m.db.QueryRow(ctx, query, id).Scan(
+		&u.ID,
+		&u.DisplayName,
+		&u.Email,
+		&u.PasswordHash,
+		&u.CreatedAt,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+
+	return &u, nil
+
+}
+
 func (m UserModel) GetByEmail(ctx context.Context, email string) (*User, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()

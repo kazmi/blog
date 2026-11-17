@@ -1,9 +1,14 @@
 package main
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazmi/blog/api/internal/data"
 )
 
 // The logResponseWriter type wraps an existing http.ResponseWriter and also
@@ -67,5 +72,57 @@ func (app *application) logRequests(next http.Handler) http.Handler {
 			slog.String("path", r.URL.Path),
 			slog.Duration("duration", time.Since(start)),
 		)
+	})
+}
+
+func (app *application) requireAuthentication(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := app.contextGetUser(r); !ok {
+			app.authenticationRequiredResponse(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	}
+}
+
+func (app *application) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		w.Header().Add("Vary", "Authorization")
+		authorizationHeader := r.Header.Get("Authorization")
+		if authorizationHeader == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		headerParts := strings.Split(authorizationHeader, " ")
+		if len(headerParts) != 2 || !strings.EqualFold(headerParts[0], "Bearer") {
+			app.invalidAuthenticationTokenResponse(w, r)
+			return
+		}
+
+		subject, err := app.tokens.Verify(headerParts[1])
+		if err != nil {
+			app.invalidAuthenticationTokenResponse(w, r)
+			return
+		}
+
+		id, err := uuid.Parse(subject)
+		if err != nil {
+			app.invalidAuthenticationTokenResponse(w, r)
+			return
+		}
+
+		user, err := app.models.Users.GetByID(r.Context(), id)
+		if err != nil {
+			if errors.Is(err, data.ErrRecordNotFound) {
+				app.invalidAuthenticationTokenResponse(w, r)
+				return
+			}
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+
+		next.ServeHTTP(w, app.contextSetUser(r, user))
 	})
 }

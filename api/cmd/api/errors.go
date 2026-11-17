@@ -104,6 +104,28 @@ func (app *application) invalidCredentialsResponse(w http.ResponseWriter, r *htt
 	})
 }
 
+func (app *application) invalidAuthenticationTokenResponse(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusUnauthorized),
+		Status:   http.StatusUnauthorized,
+		Detail:   "Invalid or expired authentication token",
+		Instance: r.URL.Path,
+	})
+}
+
+func (app *application) authenticationRequiredResponse(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusUnauthorized),
+		Status:   http.StatusUnauthorized,
+		Detail:   "You must be authenticated to access this resource",
+		Instance: r.URL.Path,
+	})
+}
+
 func (app *application) failedValidationResponse(w http.ResponseWriter, r *http.Request, errs []validationError) {
 	app.errorResponse(w, r, problemDetails{
 		Type:     validationErrorType,
