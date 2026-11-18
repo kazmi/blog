@@ -149,3 +149,13 @@ func (app *application) serviceUnavailableResponse(w http.ResponseWriter, r *htt
 		Instance: r.URL.Path,
 	})
 }
+
+func (app *application) rateLimitExceededResponse(w http.ResponseWriter, r *http.Request) {
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusTooManyRequests),
+		Status:   http.StatusTooManyRequests,
+		Detail:   "Rate limit exceeded",
+		Instance: r.URL.Path,
+	})
+}

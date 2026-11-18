@@ -21,23 +21,29 @@ func TestLoadConfig(t *testing.T) {
 	}{
 		{
 			name: "defaults",
-			want: config{port: 4000, env: "development", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret}},
+			want: config{port: 4000, env: "development", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret},
+				limiter: limiterConfig{rps: 2, burst: 4, enabled: true}},
 		},
 		{
 			name: "overrides",
 			env:  map[string]string{"PORT": "8080", "APP_ENV": "production"},
-			want: config{port: 8080, env: "production", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret}},
+			want: config{port: 8080, env: "production", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret},
+				limiter: limiterConfig{rps: 2, burst: 4, enabled: true}},
 		},
 		{
 			name: "custom database url",
 			env:  map[string]string{"DATABASE_URL": "postgresql://other@db:5432/x"},
-			want: config{port: 4000, env: "development", db: dbConfig{dsn: "postgresql://other@db:5432/x"}, jwt: jwtConfig{secret: testSecret}},
+			want: config{port: 4000, env: "development", db: dbConfig{dsn: "postgresql://other@db:5432/x"}, jwt: jwtConfig{secret: testSecret},
+				limiter: limiterConfig{rps: 2, burst: 4, enabled: true}},
 		},
 		{name: "port not a number", env: map[string]string{"PORT": "abc"}, wantErr: true},
 		{name: "port out of range", env: map[string]string{"PORT": "70000"}, wantErr: true},
 		{name: "missing database url", env: map[string]string{"DATABASE_URL": ""}, wantErr: true},
 		{name: "missing jwt secret", env: map[string]string{"JWT_SECRET": ""}, wantErr: true},
 		{name: "jwt secret one byte short", env: map[string]string{"JWT_SECRET": strings.Repeat("x", auth.MinSecretBytes-1)}, wantErr: true},
+		{name: "limiter rps zero", env: map[string]string{"LIMITER_RPS": "0"}, wantErr: true},
+		{name: "limiter burst zero", env: map[string]string{"LIMITER_BURST": "0"}, wantErr: true},
+		{name: "limiter enabled invalid", env: map[string]string{"LIMITER_ENABLED": "maybe"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -46,6 +52,9 @@ func TestLoadConfig(t *testing.T) {
 			t.Setenv("APP_ENV", "")
 			t.Setenv("DATABASE_URL", testDSN)
 			t.Setenv("JWT_SECRET", testSecret)
+			t.Setenv("LIMITER_ENABLED", "")
+			t.Setenv("LIMITER_RPS", "")
+			t.Setenv("LIMITER_BURST", "")
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
