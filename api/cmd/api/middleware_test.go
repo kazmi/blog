@@ -223,3 +223,28 @@ func TestRequireAuthentication(t *testing.T) {
 		t.Error("handler was not called for an authenticated request")
 	}
 }
+
+func TestRateLimit(t *testing.T) {
+	app := newTestApp()
+	app.config.limiter = limiterConfig{rps: 1, burst: 2, enabled: true}
+	h := app.rateLimit(http.HandlerFunc(writeBody))
+
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req.RemoteAddr = "203.0.113.5:1234"
+
+	want := []int{http.StatusOK, http.StatusOK, http.StatusTooManyRequests}
+	for i, wantStatus := range want {
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		if res.Code != wantStatus {
+			t.Errorf("request %d: status = %d, want %d", i+1, res.Code, wantStatus)
+		}
+	}
+
+	req.RemoteAddr = "193.51.100.7:1234"
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Errorf("other client: status = %d, want 200", res.Code)
+	}
+}

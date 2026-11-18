@@ -10,10 +10,11 @@ import (
 )
 
 type config struct {
-	port int
-	env  string
-	db   dbConfig
-	jwt  jwtConfig
+	port    int
+	env     string
+	db      dbConfig
+	jwt     jwtConfig
+	limiter limiterConfig
 }
 
 type dbConfig struct {
@@ -24,8 +25,14 @@ type jwtConfig struct {
 	secret string
 }
 
+type limiterConfig struct {
+	rps     float64
+	burst   int
+	enabled bool
+}
+
 func loadConfig() (config, error) {
-	cfg := config{port: 4000, env: "development"}
+	cfg := config{port: 4000, env: "development", limiter: limiterConfig{2, 4, true}}
 
 	if v := os.Getenv("PORT"); v != "" {
 		p, err := strconv.Atoi(v)
@@ -44,6 +51,27 @@ func loadConfig() (config, error) {
 	cfg.jwt.secret = os.Getenv("JWT_SECRET")
 	if len(cfg.jwt.secret) < auth.MinSecretBytes {
 		return config{}, fmt.Errorf("JWT_SECRET is required and must be at least %d bytes", auth.MinSecretBytes)
+	}
+	if v := os.Getenv("LIMITER_ENABLED"); v != "" {
+		e, err := strconv.ParseBool(v)
+		if err != nil {
+			return config{}, fmt.Errorf("invalid LIMITER_ENALBED %q: must be true or false", v)
+		}
+		cfg.limiter.enabled = e
+	}
+	if v := os.Getenv("LIMITER_RPS"); v != "" {
+		rps, err := strconv.ParseFloat(v, 64)
+		if err != nil || rps <= 0 {
+			return config{}, fmt.Errorf("invalid LIMITER_RPS %q: must be a positive number", v)
+		}
+		cfg.limiter.rps = rps
+	}
+	if v := os.Getenv("LIMITER_BURST"); v != "" {
+		b, err := strconv.Atoi(v)
+		if err != nil || b < 1 {
+			return config{}, fmt.Errorf("invalid LIMITER_BURST %q: must be a positive number", v)
+		}
+		cfg.limiter.burst = b
 	}
 
 	return cfg, nil
