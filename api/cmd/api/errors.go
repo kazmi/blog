@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net/http"
+
+	"github.com/kazmi/blog/api/internal/validator"
 )
 
 const validationErrorType = "https://github.com/kazmi/blog/blob/main/api/README.md#validation-errors"
@@ -126,14 +128,18 @@ func (app *application) authenticationRequiredResponse(w http.ResponseWriter, r 
 	})
 }
 
-func (app *application) failedValidationResponse(w http.ResponseWriter, r *http.Request, errs []validationError) {
+func (app *application) failedValidationResponse(w http.ResponseWriter, r *http.Request, errs []validator.Error) {
+	out := make([]validationError, 0, len(errs))
+	for _, e := range errs {
+		out = append(out, validationError{Pointer: "#/" + e.Field, Detail: e.Detail})
+	}
 	app.errorResponse(w, r, problemDetails{
 		Type:     validationErrorType,
 		Title:    http.StatusText(http.StatusUnprocessableEntity),
 		Status:   http.StatusUnprocessableEntity,
 		Detail:   "Validation errors",
 		Instance: r.URL.Path,
-		Errors:   errs,
+		Errors:   out,
 	})
 }
 
