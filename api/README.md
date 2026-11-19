@@ -40,12 +40,14 @@ The `Makefile` also has `migrate-up`, `migrate-down` and `seed`; see [Migrations
 
 ## Endpoints
 
-| Method | Path             | Description                                                     |
-|--------|------------------|-----------------------------------------------------------------|
-| GET    | `/healthz`       | Liveness check. Returns 200 while the process is running        |
-| GET    | `/readyz`        | Readiness check. Returns 200 if the database responds, else 503 |
-| POST   | `/v1/auth/login` | Exchange an email and password for a JWT access token           |
-| GET    | `/v1/me`         | Return the current user. Needs `Authorization: Bearer <token>`  |
+| Method | Path               | Description                                                              |
+|--------|--------------------|--------------------------------------------------------------------------|
+| GET    | `/healthz`         | Liveness check. Returns 200 while the process is running                 |
+| GET    | `/readyz`          | Readiness check. Returns 200 if the database responds, else 503          |
+| POST   | `/v1/auth/login`   | Exchange an email and password for an access token and a refresh cookie  |
+| POST   | `/v1/auth/refresh` | Exchange the refresh cookie for a new access token and a new cookie      |
+| POST   | `/v1/auth/logout`  | Revoke the refresh token and clear the cookie                            |
+| GET    | `/v1/me`           | Return the current user. Needs `Authorization: Bearer <token>`           |
 
 Try them:
 
@@ -55,6 +57,23 @@ curl -i localhost:4000/readyz
 ```
 
 `/healthz` never touches the database, so a database outage doesn't make the API look dead. `/readyz` pings the database with a 2-second timeout.
+
+## Authentication
+
+Login returns a short-lived access token (15 minutes) in the JSON body and sets a refresh token (7 days) in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/v1/auth`. The cookie is `Secure` when `APP_ENV` is `production`. Send the access token as `Authorization: Bearer <token>`.
+
+Call `POST /v1/auth/refresh` before the access token expires. Each refresh token works once: the response contains a new access token and a new cookie, and the old token is revoked. An unknown, expired or reused token returns 401 and clears the cookie.
+
+`POST /v1/auth/logout` revokes the refresh token and clears the cookie. It returns 204 even if the token is missing or already invalid. An access token issued before logout still works until it expires (at most 15 minutes), because access tokens are stateless.
+
+Only a SHA-256 hash of each refresh token is stored. Two tabs that refresh at the same moment with the same cookie race, and the second request gets a 401.
+
+```sh
+# -c saves the refresh cookie, -b sends it back
+curl -i -c jar.txt -X POST localhost:4000/v1/auth/login -d '{"email":"you@example.com","password":"..."}'
+curl -i -b jar.txt -c jar.txt -X POST localhost:4000/v1/auth/refresh
+curl -i -b jar.txt -c jar.txt -X POST localhost:4000/v1/auth/logout
+```
 
 ## Error responses
 

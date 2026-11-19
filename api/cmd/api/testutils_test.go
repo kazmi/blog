@@ -49,16 +49,21 @@ func newTestAppWithDB(t *testing.T) *application {
 	t.Helper()
 
 	pool := testdb.New(t)
-	tokens, err := auth.NewTokenMaker(testSecret, accessTokenTTL) // testSecret is in config_test.go
+	accessTokens, err := auth.NewAccessTokenMaker(testSecret, accessTokenTTL) // testSecret is in config_test.go
 	if err != nil {
-		t.Fatalf("NewTokenMaker: %v", err)
+		t.Fatalf("NewAccessTokenMaker: %v", err)
+	}
+	refreshTokens, err := auth.NewRefreshTokenMaker(refreshTokenTTL)
+	if err != nil {
+		t.Fatalf("NewRefreshTokenMaker: %v", err)
 	}
 
 	app := newTestApp()
 	app.db = pool
 	app.models = data.NewModels(pool)
 	app.hasher = newTestHasher(t)
-	app.tokens = tokens
+	app.accessTokens = accessTokens
+	app.refreshTokens = refreshTokens
 	return app
 }
 

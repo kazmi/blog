@@ -104,7 +104,7 @@ func (app *application) authenticate(next http.Handler) http.Handler {
 			return
 		}
 
-		subject, err := app.tokens.Verify(headerParts[1])
+		subject, err := app.accessTokens.Verify(headerParts[1])
 		if err != nil {
 			app.invalidAuthenticationTokenResponse(w, r)
 			return
