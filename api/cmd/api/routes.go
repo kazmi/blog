@@ -18,6 +18,7 @@ func (app *application) routes() http.Handler {
 	router.HandlerFunc(http.MethodPost, "/v1/auth/login", app.loginHandler)
 	router.HandlerFunc(http.MethodPost, "/v1/auth/refresh", app.refreshTokenHandler)
 	router.HandlerFunc(http.MethodGet, "/v1/me", app.requireAuthentication(app.meHandler))
+	router.HandlerFunc(http.MethodPost, "/v1/auth/logout", app.logoutHandler)
 
 	return app.logRequests(app.rateLimit(app.authenticate(router)))
 }

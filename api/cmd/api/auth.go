@@ -123,3 +123,16 @@ func (app *application) refreshTokenHandler(w http.ResponseWriter, r *http.Reque
 		app.serverErrorResponse(w, r, err)
 	}
 }
+
+func (app *application) logoutHandler(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(refreshCookieName); err == nil {
+		_, err = app.models.RefreshTokens.Consume(r.Context(), auth.HashRefreshToken(cookie.Value))
+		if err != nil && !errors.Is(err, data.ErrRecordNotFound) {
+			app.serverErrorResponse(w, r, err)
+			return
+		}
+	}
+
+	app.clearRefreshCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}

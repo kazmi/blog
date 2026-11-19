@@ -338,3 +338,66 @@ func TestRefreshRejects(t *testing.T) {
 		})
 	}
 }
+
+func postLogout(app *application, cookieValue string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/logout", nil)
+	if cookieValue != "" {
+		req.AddCookie(&http.Cookie{Name: refreshCookieName, Value: cookieValue})
+	}
+	res := httptest.NewRecorder()
+	app.routes().ServeHTTP(res, req)
+	return res
+}
+
+func assertLoggedOut(t *testing.T, res *httptest.ResponseRecorder) {
+	t.Helper()
+
+	if res.Code != http.StatusNoContent {
+		t.Errorf("status = %d, want 204: %s", res.Code, res.Body.String())
+	}
+	if res.Body.Len() != 0 {
+		t.Errorf("body = %q, want empty", res.Body.String())
+	}
+	if c := cookieNamed(res, refreshCookieName); c == nil || c.MaxAge >= 0 {
+		t.Errorf("refresh cookie was not cleared: %+v", c)
+	}
+}
+
+func TestLogoutRevokesRefreshToken(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token := seedRefreshToken(t, app, user.ID, time.Hour)
+
+	assertLoggedOut(t, postLogout(app, token))
+
+	// The session is over: the token no longer refreshes.
+	if res := postRefresh(app, token); res.Code != http.StatusUnauthorized {
+		t.Errorf("refresh after logout: status = %d, want 401", res.Code)
+	}
+}
+
+func TestLogoutAlwaysSucceeds(t *testing.T) {
+	tests := []struct {
+		name   string
+		cookie func(t *testing.T, app *application, userID uuid.UUID) string
+	}{
+		{"no cookie", func(*testing.T, *application, uuid.UUID) string { return "" }},
+		{"unknown token", func(*testing.T, *application, uuid.UUID) string { return "not-a-real-token" }},
+		{"expired token", func(t *testing.T, app *application, id uuid.UUID) string {
+			return seedRefreshToken(t, app, id, -time.Hour)
+		}},
+		{"already logged out", func(t *testing.T, app *application, id uuid.UUID) string {
+			token := seedRefreshToken(t, app, id, time.Hour)
+			postLogout(app, token)
+			return token
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := newTestAppWithDB(t)
+			user := createTestUser(t, app, "author@example.com", "correct horse battery")
+
+			assertLoggedOut(t, postLogout(app, tt.cookie(t, app, user.ID)))
+		})
+	}
+}
