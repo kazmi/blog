@@ -12,7 +12,7 @@ func TestMe(t *testing.T) {
 	app := newTestAppWithDB(t)
 	user := createTestUser(t, app, "author@example.com", "correct horse battery")
 
-	token, err := app.tokens.Create(user.ID.String())
+	token, err := app.accessTokens.Create(user.ID.String())
 	if err != nil {
 		t.Fatalf("create token: %v", err)
 	}

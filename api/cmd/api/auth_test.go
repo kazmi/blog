@@ -41,7 +41,7 @@ func TestLoginIssuesToken(t *testing.T) {
 			if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 				t.Fatalf("decode body: %v", err)
 			}
-			got, err := app.tokens.Verify(body.Token)
+			got, err := app.accessTokens.Verify(body.Token)
 			if err != nil {
 				t.Fatalf("token does not verify: %v", err)
 			}

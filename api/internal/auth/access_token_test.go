@@ -17,18 +17,18 @@ const (
 // clock and nothing needs to sleep.
 var t0 = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
-func newTestMaker(t testing.TB) *TokenMaker {
+func newTestMaker(t testing.TB) *AccessTokenMaker {
 	t.Helper()
 
-	m, err := NewTokenMaker(testSecret, testTTL)
+	m, err := NewAccessTokenMaker(testSecret, testTTL)
 	if err != nil {
-		t.Fatalf("NewTokenMaker: %v", err)
+		t.Fatalf("NewAccessTokenMaker: %v", err)
 	}
 	m.now = func() time.Time { return t0 }
 	return m
 }
 
-func TestRoundTrip(t *testing.T) {
+func TestAccessTokenRoundTrip(t *testing.T) {
 	m := newTestMaker(t)
 	const userID = "0198f2a4-7b1c-7d3e-9a52-3c4d5e6f7081"
 
@@ -49,7 +49,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
-func TestVerifyExpiry(t *testing.T) {
+func TestAccessTokenExpiry(t *testing.T) {
 	tests := []struct {
 		name    string
 		elapsed time.Duration
@@ -77,7 +77,7 @@ func TestVerifyExpiry(t *testing.T) {
 	}
 }
 
-func TestVerifyRejectsForgedTokens(t *testing.T) {
+func TestAccessTokenRejectsForgery(t *testing.T) {
 	m := newTestMaker(t)
 
 	claims := jwt.RegisteredClaims{

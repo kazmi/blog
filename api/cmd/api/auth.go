@@ -44,7 +44,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := app.tokens.Create(user.ID.String())
+	token, err := app.accessTokens.Create(user.ID.String())
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
