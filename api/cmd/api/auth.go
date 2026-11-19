@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
+	"github.com/kazmi/blog/api/internal/validator"
 )
 
 func (app *application) issueTokens(ctx context.Context, userID uuid.UUID) (access, refresh string, refreshExpires time.Time, err error) {
@@ -40,15 +41,13 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var errs []validationError
-	if input.Email == "" {
-		errs = append(errs, validationError{Pointer: "#/email", Detail: "must be provided"})
-	}
-	if input.Password == "" {
-		errs = append(errs, validationError{Pointer: "#/password", Detail: "must be provided"})
-	}
-	if len(errs) > 0 {
-		app.failedValidationResponse(w, r, errs)
+	v := validator.New()
+
+	v.Check(input.Email != "", "email", "must be provided")
+	v.Check(input.Password != "", "password", "must be provided")
+
+	if !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}
 

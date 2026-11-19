@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/kazmi/blog/api/internal/validator"
 )
 
 func TestBadRequestError(t *testing.T) {
@@ -47,7 +49,11 @@ func TestFailedValidation(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
 	rec := httptest.NewRecorder()
 
-	errs := []validationError{
+	errs := []validator.Error{
+		{Field: "email", Detail: "must be provided"},
+		{Field: "password", Detail: "must be provided"},
+	}
+	want := []validationError{
 		{Pointer: "#/email", Detail: "must be provided"},
 		{Pointer: "#/password", Detail: "must be provided"},
 	}
@@ -63,12 +69,12 @@ func TestFailedValidation(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if len(raw.Errors) != len(errs) {
-		t.Fatalf("got %d errors, want %d", len(raw.Errors), len(errs))
+	if len(raw.Errors) != len(want) {
+		t.Fatalf("got %d errors, want %d", len(raw.Errors), len(want))
 	}
-	for i, want := range errs {
-		if raw.Errors[i].Pointer != want.Pointer || raw.Errors[i].Detail != want.Detail {
-			t.Errorf("errors[%d] = %+v, want %+v", i, raw.Errors[i], want)
+	for i, w := range want {
+		if raw.Errors[i].Pointer != w.Pointer || raw.Errors[i].Detail != w.Detail {
+			t.Errorf("errors[%d] = %+v, want %+v", i, raw.Errors[i], w)
 		}
 	}
 
@@ -78,7 +84,7 @@ func TestFailedValidation(t *testing.T) {
 		Status:   422,
 		Detail:   "Validation errors",
 		Instance: "/v1/auth/login",
-		Errors:   errs,
+		Errors:   want,
 	})
 }
 
