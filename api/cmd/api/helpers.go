@@ -46,6 +46,14 @@ func (app *application) setRefreshCookie(w http.ResponseWriter, token string, ex
 	})
 }
 
+func (app *application) clearRefreshCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name: refreshCookieName, Value: "", Path: "/v1/auth",
+		HttpOnly: true, Secure: app.config.env == "production", SameSite: http.SameSiteStrictMode,
+		MaxAge: -1,
+	})
+}
+
 func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 
