@@ -16,15 +16,19 @@ import (
 	"github.com/kazmi/blog/api/internal/data"
 )
 
-const accessTokenTTL = 15 * time.Minute
+const (
+	accessTokenTTL  = 15 * time.Minute
+	refreshTokenTTL = 7 * 24 * time.Hour
+)
 
 type application struct {
-	config       config
-	logger       *slog.Logger
-	db           *pgxpool.Pool
-	accessTokens *auth.AccessTokenMaker
-	hasher       *auth.Hasher
-	models       data.Models
+	config        config
+	logger        *slog.Logger
+	db            *pgxpool.Pool
+	accessTokens  *auth.AccessTokenMaker
+	refreshTokens *auth.RefreshTokenMaker
+	hasher        *auth.Hasher
+	models        data.Models
 }
 
 func main() {
@@ -62,13 +66,20 @@ func main() {
 		os.Exit(1)
 	}
 
+	refreshTokens, err := auth.NewRefreshTokenMaker(refreshTokenTTL)
+	if err != nil {
+		logger.Error("create refresh token maker", "error", err)
+		os.Exit(1)
+	}
+
 	app := &application{
-		config:       cfg,
-		logger:       logger,
-		db:           db,
-		accessTokens: accessTokens,
-		hasher:       hasher,
-		models:       data.NewModels(db),
+		config:        cfg,
+		logger:        logger,
+		db:            db,
+		accessTokens:  accessTokens,
+		refreshTokens: refreshTokens,
+		hasher:        hasher,
+		models:        data.NewModels(db),
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.port)))

@@ -44,17 +44,31 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := app.accessTokens.Create(user.ID.String())
+	access, err := app.accessTokens.Create(user.ID.String())
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
 
+	refresh, hash, refreshExpires, err := app.refreshTokens.Create()
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	rt := &data.RefreshToken{UserID: user.ID, TokenHash: hash, ExpiresAt: refreshExpires}
+	if err := app.models.RefreshTokens.Insert(r.Context(), rt); err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	app.setRefreshCookie(w, refresh, refreshExpires)
+
+	headers := http.Header{}
+	headers.Set("Cache-Control", "no-store")
 	jwtResponse := map[string]any{
-		"token":      token,
+		"token":      access,
 		"expires_in": int(accessTokenTTL.Seconds()),
 	}
-	err = app.writeJSON(w, http.StatusOK, jwtResponse, nil)
+	err = app.writeJSON(w, http.StatusOK, jwtResponse, headers)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

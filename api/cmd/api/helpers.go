@@ -6,9 +6,13 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
-const maxBodyBytes = 1_048_576 // 1 MB
+const (
+	maxBodyBytes      = 1_048_576 // 1 MB
+	refreshCookieName = "refresh_cookie"
+)
 
 func (app *application) write(w http.ResponseWriter, status int, contentType string, data any, headers http.Header) error {
 	js, err := json.Marshal(data)
@@ -32,6 +36,14 @@ func (app *application) write(w http.ResponseWriter, status int, contentType str
 
 func (app *application) writeJSON(w http.ResponseWriter, status int, data any, headers http.Header) error {
 	return app.write(w, status, "application/json", data, headers)
+}
+
+func (app *application) setRefreshCookie(w http.ResponseWriter, token string, expires time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name: refreshCookieName, Value: token, Path: "/v1/auth", Expires: expires,
+		HttpOnly: true, Secure: app.config.env == "production", SameSite: http.SameSiteStrictMode,
+		MaxAge: int(refreshTokenTTL.Seconds()),
+	})
 }
 
 func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any) error {

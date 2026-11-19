@@ -53,12 +53,17 @@ func newTestAppWithDB(t *testing.T) *application {
 	if err != nil {
 		t.Fatalf("NewAccessTokenMaker: %v", err)
 	}
+	refreshTokens, err := auth.NewRefreshTokenMaker(refreshTokenTTL)
+	if err != nil {
+		t.Fatalf("NewRefreshTokenMaker: %v", err)
+	}
 
 	app := newTestApp()
 	app.db = pool
 	app.models = data.NewModels(pool)
 	app.hasher = newTestHasher(t)
 	app.accessTokens = accessTokens
+	app.refreshTokens = refreshTokens
 	return app
 }
 

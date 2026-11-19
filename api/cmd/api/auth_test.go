@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/kazmi/blog/api/internal/auth"
 )
 
 func TestLoginIssuesToken(t *testing.T) {
@@ -179,5 +181,50 @@ func TestLoginResponseHasNoSecrets(t *testing.T) {
 		if strings.Contains(res.Body.String(), secret) {
 			t.Errorf("response contains %q", secret)
 		}
+	}
+}
+
+func TestLoginIssuesRefreshToken(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login",
+		strings.NewReader(`{"email":"author@example.com","password":"correct horse battery"}`))
+	res := httptest.NewRecorder()
+	app.routes().ServeHTTP(res, req)
+
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	if got := res.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+
+	var cookie *http.Cookie
+	for _, c := range res.Result().Cookies() {
+		if c.Name == refreshCookieName {
+			cookie = c
+		}
+	}
+	if cookie == nil {
+		t.Fatalf("no %s cookie was set", refreshCookieName)
+	}
+	if !cookie.HttpOnly {
+		t.Error("cookie is not HttpOnly")
+	}
+	if cookie.SameSite != http.SameSiteStrictMode {
+		t.Errorf("SameSite = %v, want Strict", cookie.SameSite)
+	}
+	if cookie.Path != "/v1/auth" {
+		t.Errorf("Path = %q, want /v1/auth", cookie.Path)
+	}
+
+	// The stored hash must match the cookie's token and belong to this user.
+	got, err := app.models.RefreshTokens.Consume(t.Context(), auth.HashRefreshToken(cookie.Value))
+	if err != nil {
+		t.Fatalf("Consume: %v", err)
+	}
+	if got != user.ID {
+		t.Errorf("stored token belongs to %s, want %s", got, user.ID)
 	}
 }
