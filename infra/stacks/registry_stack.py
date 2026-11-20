@@ -4,7 +4,11 @@ from aws_cdk import (
     Stack,
 )
 from aws_cdk import aws_ecr as ecr
+from aws_cdk import aws_iam as iam
 from constructs import Construct
+
+GITHUB_OIDC_HOST = "token.actions.githubusercontent.com"
+GITHUB_REPO = "kazmi/blog"
 
 
 class RegistryStack(Stack):
@@ -20,4 +24,28 @@ class RegistryStack(Stack):
             lifecycle_rules=[ecr.LifecycleRule(max_image_count=10)],
         )
 
+        github_provider = iam.OpenIdConnectProvider(
+            self,
+            "GithubOidcProvider",
+            url=f"https://{GITHUB_OIDC_HOST}",
+            client_ids=["sts.amazonaws.com"],
+        )
+
+        self.deploy_role = iam.Role(
+            self,
+            "GithubDeployRole",
+            assumed_by=iam.OpenIdConnectPrincipal(
+                github_provider,
+                conditions={
+                    "StringEquals": {
+                        f"{GITHUB_OIDC_HOST}:aud": "sts.amazonaws.com",
+                        f"{GITHUB_OIDC_HOST}:sub": f"repo:{GITHUB_REPO}:ref:refs/heads/main",
+                    }
+                },
+            ),
+        )
+
+        self.repo.grant_pull_push(self.deploy_role)
+
         CfnOutput(self, "RepoUri", value=self.repo.repository_uri)
+        CfnOutput(self, "DeployRoleArn", value=self.deploy_role.role_arn)
