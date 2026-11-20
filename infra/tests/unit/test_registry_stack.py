@@ -38,7 +38,7 @@ def test_deploy_role_trusts_only_main_branch(template):
                         "Condition": {
                             "StringEquals": {
                                 f"{OIDC_HOST}:aud": "sts.amazonaws.com",
-                                f"{OIDC_HOST}:sub": "repo:kazmi/blog:ref:refs/heads/main",
+                                f"{OIDC_HOST}:sub": "repo:kazmi@948668/blog@1452590639:ref:refs/heads/main",
                             }
                         },
                     }

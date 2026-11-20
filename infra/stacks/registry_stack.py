@@ -8,7 +8,7 @@ from aws_cdk import aws_iam as iam
 from constructs import Construct
 
 GITHUB_OIDC_HOST = "token.actions.githubusercontent.com"
-GITHUB_REPO = "kazmi/blog"
+GITHUB_REPO = "kazmi@948668/blog@1452590639"
 
 
 class RegistryStack(Stack):
