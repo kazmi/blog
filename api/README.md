@@ -211,6 +211,8 @@ make migrate-up
 
 `make` reads `DATABASE_URL` from `.env`. The URL in `.env.example` ends with `?sslmode=disable`, because the local Postgres has no SSL and the migrate CLI requires it by default. Running `make migrate-up` again when nothing is pending prints `no change`.
 
+The Docker image also contains `/migrate`, a command that embeds the SQL files and applies all pending migrations to `DATABASE_URL`. It exists so a deployed environment can migrate without the CLI. It exits with a non-zero status on failure, and does nothing when there is nothing to apply.
+
 Undo the most recent migration:
 
 ```sh
@@ -284,12 +286,13 @@ api/
 ├── bin/                           # compiled binaries (build output, git-ignored)
 ├── cmd/
 │   ├── api/                       # application entrypoint, routes and handlers
+│   ├── migrate/                   # command that applies the migrations
 │   └── seed/                      # command that creates the author account
 ├── internal/
 │   ├── auth/                      # password hashing and JWT tokens
 │   ├── data/                      # database models (users)
 │   └── testdb/                    # throwaway Postgres databases for tests
-├── migrations/                    # SQL migration files (golang-migrate, up/down pairs)
+├── migrations/                    # SQL migration files (up/down pairs), embedded by migrations.go
 ├── remote/                        # production server config and setup scripts (empty for now)
 ├── go.mod                         # module: github.com/kazmi/blog/api
 ├── go.sum
@@ -303,6 +306,7 @@ api/
 
 - **`bin/`** holds compiled binaries, for example from `go build -o bin/api ./cmd/api`. It is build output and is git-ignored.
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
+- **`cmd/migrate/`** is a separate command that applies the migrations. See [Migrations](#migrations).
 - **`cmd/seed/`** is a separate command that creates the author account. See [Seeding](#seeding).
 - **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models) and `testdb` (the test database helper). Both `cmd/api` and `cmd/seed` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
 - **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
