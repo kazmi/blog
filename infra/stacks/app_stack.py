@@ -1,5 +1,8 @@
-from aws_cdk import RemovalPolicy, Stack
+from aws_cdk import CfnOutput, RemovalPolicy, Stack
 from aws_cdk import aws_ec2 as ec2
+from aws_cdk import aws_ecr as ecr
+from aws_cdk import aws_ecs as ecs
+from aws_cdk import aws_logs as logs
 from aws_cdk import aws_rds as rds
 from constructs import Construct
 
@@ -7,6 +10,16 @@ from constructs import Construct
 class AppStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+        DB_SECRET_FIELDS = {
+            "DB_HOST": "host",
+            "DB_PORT": "port",
+            "DB_USER": "username",
+            "DB_PASSWORD": "password",
+            "DB_NAME": "dbname",
+        }
+
+        api_repo = ecr.Repository.from_repository_name(self, "ApiRepo", "blog-api")
 
         self.vpc = ec2.Vpc(
             self,
@@ -49,4 +62,58 @@ class AppStack(Stack):
             storage_encrypted=True,
             deletion_protection=False,
             removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        task_sg = ec2.SecurityGroup(
+            self,
+            "MigrateTaskSg",
+            vpc=self.vpc,
+            description="Migration task",
+        )
+        self.db.connections.allow_default_port_from(task_sg, "Migration task")
+
+        self.cluster = ecs.Cluster(self, "Cluster", vpc=self.vpc)
+
+        log_group = logs.LogGroup(
+            self,
+            "MigrateLogs",
+            retention=logs.RetentionDays.ONE_WEEK,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.migrate_task = ecs.FargateTaskDefinition(
+            self,
+            "MigrateTask",
+            cpu=256,
+            memory_limit_mib=512,
+            runtime_platform=ecs.RuntimePlatform(
+                cpu_architecture=ecs.CpuArchitecture.ARM64,
+                operating_system_family=ecs.OperatingSystemFamily.LINUX,
+            ),
+        )
+
+        self.migrate_task.add_container(
+            "migrate",
+            image=ecs.ContainerImage.from_registry(
+                "public.ecr.aws/docker/library/busybox"
+            ),
+            entry_point=["/migrate"],
+            secrets={
+                env_name: ecs.Secret.from_secrets_manager(self.db.secret, field)
+                for env_name, field in DB_SECRET_FIELDS.items()
+            },
+            logging=ecs.LogDrivers.aws_logs(
+                stream_prefix="migrate", log_group=log_group
+            ),
+        )
+
+        api_repo.grant_pull(self.migrate_task.obtain_execution_role())
+
+        CfnOutput(self, "ClusterName", value=self.cluster.cluster_name)
+        CfnOutput(self, "MigrateTaskFamily", value=self.migrate_task.family)
+        CfnOutput(self, "TaskSecurityGroupId", value=task_sg.security_group_id)
+        CfnOutput(
+            self,
+            "PublicSubnetIds",
+            value=",".join(subnet.subnet_id for subnet in self.vpc.public_subnets),
         )
