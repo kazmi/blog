@@ -16,7 +16,11 @@ permissions:
   contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/api-ci.yml
+  
   build:
+    needs: ci
     runs-on: ubuntu-24.04-arm
     permissions:
       id-token: write
