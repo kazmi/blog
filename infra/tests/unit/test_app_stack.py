@@ -80,9 +80,164 @@ def test_secrets_are_deleted_with_the_stack(template):
 
 
 def test_database_security_group_has_no_ingress(template):
-    template.resource_count_is("AWS::EC2::SecurityGroup", 1)
+    template.resource_count_is("AWS::EC2::SecurityGroup", 2)
+    template.resource_count_is("AWS::EC2::SecurityGroupIngress", 1)
     template.has_resource_properties(
         "AWS::EC2::SecurityGroup",
-        {"SecurityGroupIngress": Match.absent()},
+        {
+            "GroupDescription": "Security group for Db database",
+            "SecurityGroupIngress": Match.absent(),
+        },
     )
-    template.resource_count_is("AWS::EC2::SecurityGroupIngress", 0)
+
+
+def test_ecs_cluster(template):
+    template.resource_count_is("AWS::ECS::Cluster", 1)
+
+
+def test_migration_task_is_small_fargate_on_arm(template):
+    template.has_resource_properties(
+        "AWS::ECS::TaskDefinition",
+        {
+            "RequiresCompatibilities": ["FARGATE"],
+            "Cpu": "256",
+            "Memory": "512",
+            "RuntimePlatform": {
+                "CpuArchitecture": "ARM64",
+                "OperatingSystemFamily": "LINUX",
+            },
+        },
+    )
+
+
+def test_migration_container_runs_migrate(template):
+    template.has_resource_properties(
+        "AWS::ECS::TaskDefinition",
+        {
+            "ContainerDefinitions": Match.array_with(
+                [
+                    Match.object_like(
+                        {
+                            "Name": "migrate",
+                            "EntryPoint": ["/migrate"],
+                        }
+                    )
+                ]
+            )
+        },
+    )
+
+
+def test_execution_role_can_pull_from_the_api_repo(template):
+    template.has_resource_properties(
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "Effect": "Allow",
+                                "Action": Match.array_with(["ecr:BatchGetImage"]),
+                            }
+                        )
+                    ]
+                )
+            }
+        },
+    )
+
+
+def test_migration_container_gets_db_settings_from_the_secret(template):
+    def from_secret(env_name, field):
+        return Match.object_like(
+            {
+                "Name": env_name,
+                "ValueFrom": {"Fn::Join": ["", [Match.any_value(), f":{field}::"]]},
+            }
+        )
+
+    template.has_resource_properties(
+        "AWS::ECS::TaskDefinition",
+        {
+            "ContainerDefinitions": Match.array_with(
+                [
+                    Match.object_like(
+                        {
+                            "Secrets": Match.array_with(
+                                [
+                                    from_secret("DB_HOST", "host"),
+                                    from_secret("DB_PORT", "port"),
+                                    from_secret("DB_USER", "username"),
+                                    from_secret("DB_PASSWORD", "password"),
+                                    from_secret("DB_NAME", "dbname"),
+                                ]
+                            )
+                        }
+                    )
+                ]
+            ),
+        },
+    )
+
+
+def test_migration_task_security_group_has_no_ingress(template):
+    template.has_resource_properties(
+        "AWS::EC2::SecurityGroup",
+        {
+            "GroupDescription": "Migration task",
+            "SecurityGroupIngress": Match.absent(),
+        },
+    )
+
+
+def test_database_accepts_postgres_only_from_the_migration_task(template):
+    task_sgs = template.find_resources(
+        "AWS::EC2::SecurityGroup",
+        {"Properties": {"GroupDescription": "Migration task"}},
+    )
+    (task_sg_id,) = task_sgs  # exactly one
+
+    template.has_resource_properties(
+        "AWS::EC2::SecurityGroupIngress",
+        {
+            "IpProtocol": "tcp",
+            "SourceSecurityGroupId": {"Fn::GetAtt": [task_sg_id, "GroupId"]},
+            "FromPort": {"Fn::GetAtt": [Match.any_value(), "Endpoint.Port"]},
+            "ToPort": {"Fn::GetAtt": [Match.any_value(), "Endpoint.Port"]},
+        },
+    )
+
+
+def test_migration_logs_go_to_a_short_lived_log_group(template):
+    template.has_resource_properties(
+        "AWS::Logs::LogGroup",
+        {"RetentionInDays": 7},
+    )
+    template.has_resource(
+        "AWS::Logs::LogGroup",
+        {"DeletionPolicy": "Delete"},
+    )
+    template.has_resource_properties(
+        "AWS::ECS::TaskDefinition",
+        {
+            "ContainerDefinitions": Match.array_with(
+                [
+                    Match.object_like(
+                        {
+                            "LogConfiguration": Match.object_like(
+                                {"LogDriver": "awslogs"}
+                            )
+                        }
+                    )
+                ]
+            )
+        },
+    )
+
+
+def test_outputs(template):
+    template.has_output("ClusterName", {})
+    template.has_output("MigrateTaskFamily", {})
+    template.has_output("TaskSecurityGroupId", {})
+    template.has_output("PublicSubnetIds", {})

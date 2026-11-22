@@ -7,20 +7,12 @@ from stacks.app_stack import AppStack
 from stacks.registry_stack import RegistryStack
 
 app = cdk.App()
-RegistryStack(
-    app,
-    "BlogRegistry",
-    # Deploy to the account and region of the current AWS CLI session.
-    env=cdk.Environment(
-        account=os.getenv("CDK_DEFAULT_ACCOUNT"), region=os.getenv("CDK_DEFAULT_REGION")
-    ),
+
+env = cdk.Environment(
+    account=os.getenv("CDK_DEFAULT_ACCOUNT"), region=os.getenv("CDK_DEFAULT_REGION")
 )
-AppStack(
-    app,
-    "BlogApp",
-    env=cdk.Environment(
-        account=os.getenv("CDK_DEFAULT_ACCOUNT"), region=os.getenv("CDK_DEFAULT_REGION")
-    ),
-)
+
+RegistryStack(app, "BlogRegistry", env=env)
+AppStack(app, "BlogApp", env=env)
 
 app.synth()
