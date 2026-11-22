@@ -5,11 +5,7 @@ on:
     paths:
       - "api/**"
       - ".github/workflows/api-ci.yml"
-  push:
-    branches: [main]
-    paths:
-      - "api/**"
-      - ".github/workflows/api-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
