@@ -5,7 +5,7 @@ Backend REST API for the blog, written in Go.
 ## Requirements
 
 - Go 1.27 or later
-- [golang-migrate](https://github.com/golang-migrate/migrate) CLI, to run database migrations (`brew install golang-migrate`)
+- [golang-migrate](https://github.com/golang-migrate/migrate) CLI, to create and undo migrations (`brew install golang-migrate`)
 
 ## Commands
 
@@ -174,14 +174,20 @@ curl -i -X POST localhost:4000/v1/auth/login -d '{"email":"","password":""}'
 
 The API is configured with environment variables.
 
-| Variable       | Default       | Description                                          |
-|----------------|---------------|------------------------------------------------------|
-| `PORT`         | `4000`        | API server port (1-65535)                            |
-| `APP_ENV`      | `development` | Environment (`development`/`production`)             |
-| `DATABASE_URL` | none          | Postgres connection string. **Required**             |
-| `JWT_SECRET`   | none          | Token signing secret, 32+ bytes. **Required**        |
+| Variable       | Default       | Description                                                        |
+|----------------|---------------|--------------------------------------------------------------------|
+| `PORT`         | `4000`        | API server port (1-65535)                                          |
+| `APP_ENV`      | `development` | Environment (`development`/`production`)                           |
+| `DATABASE_URL` | none          | Postgres connection string. Takes precedence over the `DB_*` parts |
+| `DB_HOST`      | none          | Database host. Required if `DATABASE_URL` is not set               |
+| `DB_PORT`      | `5432`        | Database port                                                      |
+| `DB_USER`      | none          | Database user. Required if `DATABASE_URL` is not set               |
+| `DB_PASSWORD`  | none          | Database password. Required if `DATABASE_URL` is not set           |
+| `DB_NAME`      | none          | Database name. Required if `DATABASE_URL` is not set               |
+| `DB_SSLMODE`   | `require`     | Postgres `sslmode`, for example `disable` for a local database     |
+| `JWT_SECRET`   | none          | Token signing secret, 32+ bytes. **Required**                      |
 
-`DATABASE_URL` looks like `postgresql://user:password@host:5432/dbname`. The API exits at startup if it is missing or if the database can't be reached within 5 seconds. When using the Compose database, the user, password and database name must match the root `.env`.
+The database is configured with either `DATABASE_URL` or the `DB_*` parts. `DATABASE_URL` looks like `postgresql://user:password@host:5432/dbname`. The parts form exists for platforms that inject credentials as separate variables, such as ECS with Secrets Manager. Special characters in the password are escaped for you. The API exits at startup if neither form is complete, or if the database can't be reached within 5 seconds. When using the Compose database, the user, password and database name must match the root `.env`.
 
 `JWT_SECRET` is the key that signs access tokens. Generate one with `openssl rand -base64 48`. The API exits at startup if it is missing or shorter than 32 bytes. Use a different secret in each environment, because anyone who has it can create valid tokens.
 
@@ -209,9 +215,9 @@ docker compose up -d postgres
 make migrate-up
 ```
 
-`make` reads `DATABASE_URL` from `.env`. The URL in `.env.example` ends with `?sslmode=disable`, because the local Postgres has no SSL and the migrate CLI requires it by default. Running `make migrate-up` again when nothing is pending prints `no change`.
+`make migrate-up` runs `cmd/migrate`, the same command the Docker image ships as `/migrate`. It embeds the SQL files and applies all pending migrations to the database from `DATABASE_URL` or the `DB_*` parts, read from `.env` or the environment. It logs `migrations applied` or `migrations: no change`, and exits with a non-zero status on failure. The golang-migrate CLI isn't needed for this, which is also why a deployed environment can migrate without it.
 
-The Docker image also contains `/migrate`, a command that embeds the SQL files and applies all pending migrations to `DATABASE_URL`. It exists so a deployed environment can migrate without the CLI. It exits with a non-zero status on failure, and does nothing when there is nothing to apply.
+The CLI is still used for `make migrate-down` and `migrate create`. It only understands `DATABASE_URL`, so keep that set in `.env` for `migrate-down`.
 
 Undo the most recent migration:
 
@@ -241,7 +247,7 @@ It reads these variables, from `.env` or the environment:
 
 | Variable            | Description                                                |
 |---------------------|------------------------------------------------------------|
-| `DATABASE_URL`      | Postgres connection string                                 |
+| `DATABASE_URL`      | Postgres connection string, or the `DB_*` parts            |
 | `SEED_EMAIL`        | The author's email address, a plain address with no name   |
 | `SEED_PASSWORD`     | The author's password, at most 72 bytes (the bcrypt limit) |
 | `SEED_DISPLAY_NAME` | The name shown on posts                                    |
@@ -291,6 +297,7 @@ api/
 ├── internal/
 │   ├── auth/                      # password hashing and JWT tokens
 │   ├── data/                      # database models (users)
+│   ├── dbconfig/                  # builds the database connection string from the environment
 │   └── testdb/                    # throwaway Postgres databases for tests
 ├── migrations/                    # SQL migration files (up/down pairs), embedded by migrations.go
 ├── remote/                        # production server config and setup scripts (empty for now)
@@ -308,6 +315,6 @@ api/
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
 - **`cmd/migrate/`** is a separate command that applies the migrations. See [Migrations](#migrations).
 - **`cmd/seed/`** is a separate command that creates the author account. See [Seeding](#seeding).
-- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models) and `testdb` (the test database helper). Both `cmd/api` and `cmd/seed` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
+- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models), `dbconfig` (the database connection string, shared by all three commands) and `testdb` (the test database helper). The commands in `cmd/` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
 - **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
 - **`remote/`** contains configuration files and setup scripts for the production server.

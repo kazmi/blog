@@ -17,6 +17,7 @@ import (
 func main() {
 	_ = godotenv.Load()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	slog.SetDefault(log)
 	if err := run(); err != nil {
 		log.Error("migrate failed", "error", err)
 		os.Exit(1)
@@ -45,8 +46,14 @@ func run() error {
 	}
 	defer func() { _, _ = m.Close() }()
 
-	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+	err = m.Up()
+	if errors.Is(err, migrate.ErrNoChange) {
+		slog.Info("migrations: no change")
+		return nil
+	}
+	if err != nil {
 		return err
 	}
+	slog.Info("migration applied")
 	return nil
 }
