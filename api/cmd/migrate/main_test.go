@@ -40,7 +40,11 @@ func tableExists(t *testing.T, pool *pgxpool.Pool, name string) bool {
 }
 
 func TestRunRequiresDatabaseURL(t *testing.T) {
-	t.Setenv("DATABASE_URL", "")
+	for _, k := range []string{
+		"DATABASE_URL", "DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_SSLMODE",
+	} {
+		t.Setenv(k, "")
+	}
 
 	err := run()
 	if err == nil {

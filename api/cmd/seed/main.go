@@ -12,6 +12,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
+	"github.com/kazmi/blog/api/internal/dbconfig"
 )
 
 const (
@@ -49,9 +50,9 @@ func run(hasher *auth.Hasher) error {
 		return fmt.Errorf("SEED_DISPLAY_NAME is required")
 	}
 
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		return fmt.Errorf("DATABASE_URL is required")
+	dsn, err := dbconfig.DSN()
+	if err != nil {
+		return err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

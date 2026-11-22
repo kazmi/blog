@@ -25,6 +25,12 @@ func setSeedEnv(t *testing.T, overrides map[string]string) {
 
 	env := map[string]string{
 		"DATABASE_URL":      "postgresql://x:x@127.0.0.1:1/x",
+		"DB_HOST":           "",
+		"DB_PORT":           "",
+		"DB_USER":           "",
+		"DB_PASSWORD":       "",
+		"DB_NAME":           "",
+		"DB_SSLMODE":        "",
 		"SEED_EMAIL":        testEmail,
 		"SEED_PASSWORD":     testPassword,
 		"SEED_DISPLAY_NAME": testName,

@@ -10,12 +10,14 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/joho/godotenv"
+	"github.com/kazmi/blog/api/internal/dbconfig"
 	"github.com/kazmi/blog/api/migrations"
 )
 
 func main() {
 	_ = godotenv.Load()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	slog.SetDefault(log)
 	if err := run(); err != nil {
 		log.Error("migrate failed", "error", err)
 		os.Exit(1)
@@ -23,9 +25,9 @@ func main() {
 }
 
 func run() error {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		return errors.New("DATABASE_URL is required")
+	dsn, err := dbconfig.DSN()
+	if err != nil {
+		return err
 	}
 
 	u, err := url.Parse(dsn)
@@ -44,8 +46,14 @@ func run() error {
 	}
 	defer func() { _, _ = m.Close() }()
 
-	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+	err = m.Up()
+	if errors.Is(err, migrate.ErrNoChange) {
+		slog.Info("migrations: no change")
+		return nil
+	}
+	if err != nil {
 		return err
 	}
+	slog.Info("migration applied")
 	return nil
 }

@@ -1,12 +1,12 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
 
 	"github.com/kazmi/blog/api/internal/auth"
+	"github.com/kazmi/blog/api/internal/dbconfig"
 )
 
 type config struct {
@@ -44,10 +44,11 @@ func loadConfig() (config, error) {
 	if v := os.Getenv("APP_ENV"); v != "" {
 		cfg.env = v
 	}
-	cfg.db.dsn = os.Getenv("DATABASE_URL")
-	if cfg.db.dsn == "" {
-		return config{}, errors.New("DATABASE_URL is required")
+	dsn, err := dbconfig.DSN()
+	if err != nil {
+		return config{}, err
 	}
+	cfg.db.dsn = dsn
 	cfg.jwt.secret = os.Getenv("JWT_SECRET")
 	if len(cfg.jwt.secret) < auth.MinSecretBytes {
 		return config{}, fmt.Errorf("JWT_SECRET is required and must be at least %d bytes", auth.MinSecretBytes)

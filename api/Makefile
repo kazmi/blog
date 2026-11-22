@@ -16,7 +16,7 @@ lint:
 	golangci-lint run
 
 migrate-up:
-	migrate -path=./migrations -database="$(DATABASE_URL)" up
+	go run ./cmd/migrate
 
 migrate-down:
 	migrate -path=./migrations -database="$(DATABASE_URL)" down 1
