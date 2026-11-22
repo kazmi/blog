@@ -10,6 +10,7 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/joho/godotenv"
+	"github.com/kazmi/blog/api/internal/dbconfig"
 	"github.com/kazmi/blog/api/migrations"
 )
 
@@ -23,9 +24,9 @@ func main() {
 }
 
 func run() error {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		return errors.New("DATABASE_URL is required")
+	dsn, err := dbconfig.DSN()
+	if err != nil {
+		return err
 	}
 
 	u, err := url.Parse(dsn)

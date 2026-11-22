@@ -36,6 +36,23 @@ func TestLoadConfig(t *testing.T) {
 			want: config{port: 4000, env: "development", db: dbConfig{dsn: "postgresql://other@db:5432/x"}, jwt: jwtConfig{secret: testSecret},
 				limiter: limiterConfig{rps: 2, burst: 4, enabled: true}},
 		},
+		{
+			name: "database from parts",
+			env: map[string]string{
+				"DATABASE_URL": "",
+				"DB_HOST":      "db.example.com",
+				"DB_USER":      "app",
+				"DB_PASSWORD":  "secret",
+				"DB_NAME":      "blog",
+			},
+			want: config{port: 4000, env: "development",
+				db:      dbConfig{dsn: "postgres://app:secret@db.example.com:5432/blog?sslmode=require"},
+				jwt:     jwtConfig{secret: testSecret},
+				limiter: limiterConfig{rps: 2, burst: 4, enabled: true}},
+		},
+		{name: "incomplete database parts", env: map[string]string{
+			"DATABASE_URL": "", "DB_HOST": "db.example.com",
+		}, wantErr: true},
 		{name: "port not a number", env: map[string]string{"PORT": "abc"}, wantErr: true},
 		{name: "port out of range", env: map[string]string{"PORT": "70000"}, wantErr: true},
 		{name: "missing database url", env: map[string]string{"DATABASE_URL": ""}, wantErr: true},
@@ -51,6 +68,12 @@ func TestLoadConfig(t *testing.T) {
 			t.Setenv("PORT", "")
 			t.Setenv("APP_ENV", "")
 			t.Setenv("DATABASE_URL", testDSN)
+			t.Setenv("DB_HOST", "")
+			t.Setenv("DB_PORT", "")
+			t.Setenv("DB_USER", "")
+			t.Setenv("DB_PASSWORD", "")
+			t.Setenv("DB_NAME", "")
+			t.Setenv("DB_SSLMODE", "")
 			t.Setenv("JWT_SECRET", testSecret)
 			t.Setenv("LIMITER_ENABLED", "")
 			t.Setenv("LIMITER_RPS", "")
