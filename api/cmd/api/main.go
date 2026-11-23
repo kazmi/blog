@@ -14,6 +14,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
+	"go.opentelemetry.io/otel/metric/noop"
 )
 
 const (
@@ -29,6 +30,7 @@ type application struct {
 	refreshTokens *auth.RefreshTokenMaker
 	hasher        *auth.Hasher
 	models        data.Models
+	metrics       *metrics
 }
 
 func main() {
@@ -72,6 +74,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	m, err := newMetrics(noop.NewMeterProvider().Meter("github.com/kazmi/blog/api"))
+	if err != nil {
+		logger.Error("create metrics", "err", err)
+		os.Exit(1)
+	}
+
 	app := &application{
 		config:        cfg,
 		logger:        logger,
@@ -80,6 +88,7 @@ func main() {
 		refreshTokens: refreshTokens,
 		hasher:        hasher,
 		models:        data.NewModels(db),
+		metrics:       m,
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.port)))

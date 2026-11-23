@@ -11,6 +11,7 @@ import (
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
 	"github.com/kazmi/blog/api/internal/testdb"
+	"go.opentelemetry.io/otel/metric/noop"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -39,9 +40,15 @@ func createTestUser(t *testing.T, app *application, email, password string) *dat
 }
 
 func newTestApp() *application {
+	m, err := newMetrics(noop.NewMeterProvider().Meter("test"))
+	if err != nil {
+		panic(err)
+	}
+
 	return &application{
-		config: config{env: "test"},
-		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		config:  config{env: "test"},
+		logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		metrics: m,
 	}
 }
 
