@@ -26,5 +26,5 @@ func (app *application) routes() http.Handler {
 	router.Post("/v1/auth/refresh", app.refreshTokenHandler)
 	router.Post("/v1/auth/logout", app.logoutHandler)
 
-	return app.logRequests(app.rateLimit(router))
+	return app.logRequests(app.recoverPanic(app.rateLimit(router)))
 }

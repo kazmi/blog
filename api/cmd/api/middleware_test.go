@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -246,5 +247,30 @@ func TestRateLimit(t *testing.T) {
 	h.ServeHTTP(res, req)
 	if res.Code != http.StatusOK {
 		t.Errorf("other client: status = %d, want 200", res.Code)
+	}
+}
+
+func TestRecoverPanic(t *testing.T) {
+	app := newTestApp()
+
+	h := app.recoverPanic(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		panic("boom")
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/posts", nil)
+	rec := httptest.NewRecorder()
+
+	h.ServeHTTP(rec, req)
+
+	assertProblem(t, rec, problemDetails{
+		Type: "about:blank", Title: "Internal Server Error", Status: 500,
+		Detail:   "The server encountered a problem and could not process your request",
+		Instance: "/v1/posts",
+	})
+	if got := rec.Header().Get("Connection"); got != "close" {
+		t.Errorf("Connection = %q, want close", got)
+	}
+	if strings.Contains(rec.Body.String(), "boom") {
+		t.Error("response leaks the panic value")
 	}
 }
