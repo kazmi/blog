@@ -141,7 +141,7 @@ func TestRouterErrors(t *testing.T) {
 				Type: "about:blank", Title: "Method Not Allowed", Status: 405,
 				Detail: "DELETE is not supported on /healthz", Instance: "/healthz",
 			},
-			wantAllow: "GET, OPTIONS",
+			wantAllow: "GET",
 		},
 		{
 			name:   "wrong method on login",
@@ -151,7 +151,7 @@ func TestRouterErrors(t *testing.T) {
 				Type: "about:blank", Title: "Method Not Allowed", Status: 405,
 				Detail: "GET is not supported on /v1/auth/login", Instance: "/v1/auth/login",
 			},
-			wantAllow: "OPTIONS, POST",
+			wantAllow: "POST",
 		},
 	}
 	for _, tt := range tests {

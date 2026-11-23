@@ -2,9 +2,11 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -78,14 +80,14 @@ func (app *application) logRequests(next http.Handler) http.Handler {
 	})
 }
 
-func (app *application) requireAuthentication(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func (app *application) requireAuthentication(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := app.contextGetUser(r); !ok {
 			app.authenticationRequiredResponse(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)
-	}
+	})
 }
 
 func (app *application) authenticate(next http.Handler) http.Handler {
@@ -191,6 +193,25 @@ func (app *application) rateLimit(next http.Handler) http.Handler {
 
 		mu.Unlock()
 
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (app *application) recoverPanic(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			rec := recover()
+			if rec == nil {
+				return
+			}
+			// Let net/http abort the connection quietly, as its intends.
+			if rec == http.ErrAbortHandler {
+				panic(rec)
+			}
+			app.logger.Error("panic stack", "stack", string(debug.Stack()))
+			w.Header().Set("connection", "close")
+			app.serverErrorResponse(w, r, fmt.Errorf("panic: %v", rec))
+		}()
 		next.ServeHTTP(w, r)
 	})
 }
