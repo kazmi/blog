@@ -3,22 +3,28 @@ package main
 import (
 	"net/http"
 
-	"github.com/julienschmidt/httprouter"
+	"github.com/go-chi/chi/v5"
 )
 
 func (app *application) routes() http.Handler {
-	router := httprouter.New()
+	router := chi.NewRouter()
 
-	router.NotFound = http.HandlerFunc(app.notFoundResponse)
-	router.MethodNotAllowed = http.HandlerFunc(app.methodNotAllowedResponse)
+	router.Use(app.authenticate)
 
-	router.HandlerFunc(http.MethodGet, "/healthz", app.healthcheckHandler)
-	router.HandlerFunc(http.MethodGet, "/readyz", app.readyzHandler)
+	router.NotFound(app.notFoundResponse)
+	router.MethodNotAllowed(app.methodNotAllowedHandler(router))
 
-	router.HandlerFunc(http.MethodPost, "/v1/auth/login", app.loginHandler)
-	router.HandlerFunc(http.MethodPost, "/v1/auth/refresh", app.refreshTokenHandler)
-	router.HandlerFunc(http.MethodGet, "/v1/me", app.requireAuthentication(app.meHandler))
-	router.HandlerFunc(http.MethodPost, "/v1/auth/logout", app.logoutHandler)
+	router.Get("/healthz", app.healthcheckHandler)
+	router.Get("/readyz", app.readyzHandler)
 
-	return app.logRequests(app.rateLimit(app.authenticate(router)))
+	router.Group(func(r chi.Router) {
+		r.Use(app.requireAuthentication)
+		r.Get("/v1/me", app.meHandler)
+	})
+
+	router.Post("/v1/auth/login", app.loginHandler)
+	router.Post("/v1/auth/refresh", app.refreshTokenHandler)
+	router.Post("/v1/auth/logout", app.logoutHandler)
+
+	return app.logRequests(app.rateLimit(router))
 }

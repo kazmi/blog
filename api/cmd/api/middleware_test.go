@@ -206,11 +206,11 @@ func TestRequireAuthentication(t *testing.T) {
 	app := newTestApp()
 
 	called := false
-	h := app.requireAuthentication(func(w http.ResponseWriter, r *http.Request) { called = true })
+	h := app.requireAuthentication(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
 
 	// anonymous: blocked, and next is never called
 	res := httptest.NewRecorder()
-	h(res, httptest.NewRequest("GET", "/v1/me", nil))
+	h.ServeHTTP(res, httptest.NewRequest("GET", "/v1/me", nil))
 	if res.Code != http.StatusUnauthorized || called {
 		t.Errorf("anonymous: status = %d, called = %v, want 401 and false", res.Code, called)
 	}
@@ -218,7 +218,7 @@ func TestRequireAuthentication(t *testing.T) {
 	// with a user: allowed through
 	req := app.contextSetUser(httptest.NewRequest("GET", "/v1/me", nil), &data.User{})
 	res = httptest.NewRecorder()
-	h(res, req)
+	h.ServeHTTP(res, req)
 	if !called {
 		t.Error("handler was not called for an authenticated request")
 	}

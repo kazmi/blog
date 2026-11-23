@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/kazmi/blog/api/internal/validator"
 )
 
@@ -74,15 +76,35 @@ func (app *application) notFoundResponse(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-func (app *application) methodNotAllowedResponse(w http.ResponseWriter, r *http.Request) {
-	detail := fmt.Sprintf("%s is not supported on %s", r.Method, r.URL.Path)
-	app.errorResponse(w, r, problemDetails{
-		Type:     "about:blank",
-		Title:    http.StatusText(http.StatusMethodNotAllowed),
-		Status:   http.StatusMethodNotAllowed,
-		Detail:   detail,
-		Instance: r.URL.Path,
-	})
+func (app *application) methodNotAllowedHandler(router chi.Routes) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		var methods = []string{
+			http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+			http.MethodPatch, http.MethodDelete, http.MethodConnect,
+			http.MethodOptions, http.MethodTrace,
+		}
+		var allowed []string
+
+		for _, m := range methods {
+			if router.Match(chi.NewRouteContext(), m, r.URL.Path) {
+				allowed = append(allowed, m)
+			}
+		}
+
+		if len(allowed) > 0 {
+			w.Header().Set("Allow", strings.Join(allowed, ", "))
+		}
+
+		detail := fmt.Sprintf("%s is not supported on %s", r.Method, r.URL.Path)
+		app.errorResponse(w, r, problemDetails{
+			Type:     "about:blank",
+			Title:    http.StatusText(http.StatusMethodNotAllowed),
+			Status:   http.StatusMethodNotAllowed,
+			Detail:   detail,
+			Instance: r.URL.Path,
+		})
+	}
 }
 
 func (app *application) badRequestResponse(w http.ResponseWriter, r *http.Request, err *badRequestError) {

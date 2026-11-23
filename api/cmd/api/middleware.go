@@ -78,14 +78,14 @@ func (app *application) logRequests(next http.Handler) http.Handler {
 	})
 }
 
-func (app *application) requireAuthentication(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func (app *application) requireAuthentication(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := app.contextGetUser(r); !ok {
 			app.authenticationRequiredResponse(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)
-	}
+	})
 }
 
 func (app *application) authenticate(next http.Handler) http.Handler {
