@@ -9,6 +9,9 @@ import (
 func (app *application) routes() http.Handler {
 	router := chi.NewRouter()
 
+	router.Use(app.logRequests)
+	router.Use(app.recoverPanic)
+	router.Use(app.rateLimit)
 	router.Use(app.authenticate)
 
 	router.NotFound(app.notFoundResponse)
@@ -26,5 +29,5 @@ func (app *application) routes() http.Handler {
 	router.Post("/v1/auth/refresh", app.refreshTokenHandler)
 	router.Post("/v1/auth/logout", app.logoutHandler)
 
-	return app.logRequests(app.recoverPanic(app.rateLimit(router)))
+	return router
 }
