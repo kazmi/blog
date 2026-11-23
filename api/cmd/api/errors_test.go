@@ -15,7 +15,7 @@ import (
 	"github.com/kazmi/blog/api/internal/validator"
 )
 
-func TestBadRequestError(t *testing.T) {
+func TestBadRequestErrorResponse(t *testing.T) {
 	app := newTestApp()
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/posts", nil)
@@ -29,7 +29,7 @@ func TestBadRequestError(t *testing.T) {
 	})
 }
 
-func TestInvalidCredentials(t *testing.T) {
+func TestInvalidCredentialsResponse(t *testing.T) {
 	app := newTestApp()
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
@@ -43,7 +43,7 @@ func TestInvalidCredentials(t *testing.T) {
 	})
 }
 
-func TestFailedValidation(t *testing.T) {
+func TestFailedValidationResponse(t *testing.T) {
 	app := newTestApp()
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
@@ -88,7 +88,7 @@ func TestFailedValidation(t *testing.T) {
 	})
 }
 
-func TestServerError(t *testing.T) {
+func TestServerErrorResponse(t *testing.T) {
 	var logs bytes.Buffer
 	app := &application{logger: slog.New(slog.NewTextHandler(&logs, nil))}
 
