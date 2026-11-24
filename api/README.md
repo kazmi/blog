@@ -199,6 +199,52 @@ cp .env.example .env
 
 On startup the API loads `.env` if it exists. Variables already set in the environment take precedence over the file. In production there is no `.env` file, and the variables come from the environment.
 
+## Metrics
+
+The API pushes HTTP request metrics over OTLP/HTTP to an OpenTelemetry Collector.
+
+| Metric                         | Description                                                      |
+|--------------------------------|------------------------------------------------------------------|
+| `http.server.request.duration` | Request duration in seconds, as a histogram. Its count is the request rate |
+| `http.server.active_requests`  | Requests in flight                                               |
+
+Durations are labelled by `http.request.method`, `http.route` (the route pattern, or `unmatched` for 404 and 405) and `http.response.status_code`. Keep labels to a small fixed set: never use a user, email, ID, IP or raw URL. `/healthz` and `/readyz` aren't recorded.
+
+Export is configured with the standard `OTEL_*` variables, which the SDK reads itself:
+
+| Variable                      | Description                                                                  |
+|-------------------------------|------------------------------------------------------------------------------|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector address, such as `http://localhost:4318`. Nothing is exported if unset |
+| `OTEL_SERVICE_NAME`           | Defaults to `blog-api`                                                       |
+| `OTEL_RESOURCE_ATTRIBUTES`    | For example `deployment.environment.name=production,service.version=<sha>`   |
+| `OTEL_METRIC_EXPORT_INTERVAL` | In milliseconds, default `60000`                                             |
+
+An unreachable collector only logs errors in the background. Pending metrics are flushed on shutdown.
+
+To try it locally, start the `otel` service (a collector, Prometheus and Grafana), set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` in `.env`, and start the API:
+
+```sh
+# From the repository root
+docker compose up -d otel
+
+# From api/
+make run
+```
+
+Open Grafana at `http://localhost:3000` and query Prometheus under Explore. Dots in metric names become underscores:
+
+```
+# Rate
+sum by (http_route) (rate(http_server_request_duration_seconds_count[1m]))
+
+# Errors (share of 5xx)
+sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[1m]))
+/ sum(rate(http_server_request_duration_seconds_count[1m]))
+
+# Duration (p95)
+histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[1m])))
+```
+
 ## Migrations
 
 The database schema is managed with [golang-migrate](https://github.com/golang-migrate/migrate). Migrations are numbered pairs of SQL files in `migrations/`, such as `000001_create_users_table.up.sql` and `000001_create_users_table.down.sql`.
@@ -298,6 +344,7 @@ api/
 │   ├── auth/                      # password hashing and JWT tokens
 │   ├── data/                      # database models (users)
 │   ├── dbconfig/                  # builds the database connection string from the environment
+│   ├── telemetry/                 # OpenTelemetry setup for metrics export
 │   └── testdb/                    # throwaway Postgres databases for tests
 ├── migrations/                    # SQL migration files (up/down pairs), embedded by migrations.go
 ├── remote/                        # production server config and setup scripts (empty for now)
@@ -315,6 +362,6 @@ api/
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
 - **`cmd/migrate/`** is a separate command that applies the migrations. See [Migrations](#migrations).
 - **`cmd/seed/`** is a separate command that creates the author account. See [Seeding](#seeding).
-- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models), `dbconfig` (the database connection string, shared by all three commands) and `testdb` (the test database helper). The commands in `cmd/` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
+- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models), `dbconfig` (the database connection string, shared by all three commands), `telemetry` (OpenTelemetry setup, see [Metrics](#metrics)) and `testdb` (the test database helper). The commands in `cmd/` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
 - **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
 - **`remote/`** contains configuration files and setup scripts for the production server.
