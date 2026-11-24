@@ -53,6 +53,8 @@ services:
       - "4318:4318" # OTLP/HTTP
     volumes:
       - otel-data:/data
+      - ./observability/grafana/provisioning/blog-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/blog-dashboards.yaml:ro
+      - ./observability/grafana/dashboards:/blog-dashboards:ro
 
 volumes:
   postgres-data:
