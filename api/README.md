@@ -231,7 +231,7 @@ docker compose up -d otel
 make run
 ```
 
-Open Grafana at `http://localhost:3000` and query Prometheus under Explore. Dots in metric names become underscores:
+Open Grafana at `http://localhost:3000`. The *Blog API: HTTP* dashboard (`observability/grafana/dashboards/api-http.json`) shows the request rate, error rate, and p50 and p95 latency per route. To write your own queries, use Explore with the Prometheus data source. Dots in metric names become underscores:
 
 ```
 # Rate
