@@ -14,7 +14,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
-	"go.opentelemetry.io/otel/metric/noop"
+	"github.com/kazmi/blog/api/internal/telemetry"
 )
 
 const (
@@ -74,7 +74,20 @@ func main() {
 		os.Exit(1)
 	}
 
-	m, err := newMetrics(noop.NewMeterProvider().Meter("github.com/kazmi/blog/api"))
+	mp, err := telemetry.NewMeterProvider(ctx)
+	if err != nil {
+		logger.Error("create meter provider", "err", err)
+		os.Exit(1)
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := mp.Shutdown(shutdownCtx); err != nil {
+			logger.Error("telemetry shutdown", "err", err)
+		}
+	}()
+
+	m, err := newMetrics(mp.Meter("github.com/kazmi/blog/api"))
 	if err != nil {
 		logger.Error("create metrics", "err", err)
 		os.Exit(1)
