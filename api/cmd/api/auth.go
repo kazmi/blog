@@ -54,6 +54,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 	user, err := app.models.Users.GetByEmail(r.Context(), input.Email)
 	switch {
 	case errors.Is(err, data.ErrRecordNotFound):
+		app.recordLogin(r.Context(), "failure")
 		app.invalidCredentialsResponse(w, r)
 		return
 	case err != nil:
@@ -62,6 +63,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !app.hasher.Check(user.PasswordHash, input.Password) {
+		app.recordLogin(r.Context(), "failure")
 		app.invalidCredentialsResponse(w, r)
 		return
 	}
@@ -73,6 +75,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	app.setRefreshCookie(w, refresh, refreshExpires)
+	app.recordLogin(r.Context(), "success")
 
 	headers := http.Header{}
 	headers.Set("Cache-Control", "no-store")

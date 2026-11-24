@@ -201,14 +201,21 @@ On startup the API loads `.env` if it exists. Variables already set in the envir
 
 ## Metrics
 
-The API pushes HTTP request metrics over OTLP/HTTP to an OpenTelemetry Collector.
+The API pushes metrics over OTLP/HTTP to an OpenTelemetry Collector.
 
 | Metric                         | Description                                                      |
 |--------------------------------|------------------------------------------------------------------|
 | `http.server.request.duration` | Request duration in seconds, as a histogram. Its count is the request rate |
 | `http.server.active_requests`  | Requests in flight                                               |
+| `db.client.connection.count`   | Pool connections by state (`used` or `idle`)                     |
+| `db.client.connection.max`     | Maximum pool size                                                |
+| `db.client.connection.waits`   | Acquires that had to wait for a connection                       |
+| `db.client.connection.wait.duration` | Time spent waiting for a connection, in seconds            |
+| `auth.login.attempts`          | Login attempts, labelled `outcome` (`success` or `failure`)      |
 
-Durations are labelled by `http.request.method`, `http.route` (the route pattern, or `unmatched` for 404 and 405) and `http.response.status_code`. Keep labels to a small fixed set: never use a user, email, ID, IP or raw URL. `/healthz` and `/readyz` aren't recorded.
+Go runtime metrics (goroutines, memory and GC settings) are exported too.
+
+Durations are labelled by `http.request.method`, `http.route` (the route pattern, or `unmatched` for 404 and 405) and `http.response.status_code`. Keep labels to a small fixed set: never use a user, email, ID, IP or raw URL. `/healthz` and `/readyz` aren't recorded. Requests rejected by the rate limiter are recorded as 429s.
 
 Export is configured with the standard `OTEL_*` variables, which the SDK reads itself:
 
