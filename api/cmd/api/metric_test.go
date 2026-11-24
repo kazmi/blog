@@ -85,9 +85,9 @@ func TestRecordMetrics(t *testing.T) {
 		wantRoute  string
 		wantStatus int64
 	}{
-		{"matched route", http.MethodGet, "/healthz", "/healthz", 200},
+		{"matched route", http.MethodGet, "/posts", "/posts", 200},
 		{"unknown path", http.MethodGet, "/nope", "unmatched", 404},
-		{"wrong method", http.MethodDelete, "/healthz", "unmatched", 405},
+		{"wrong method", http.MethodDelete, "/posts", "unmatched", 405},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestRecordMetrics(t *testing.T) {
 
 			router := chi.NewRouter()
 			router.Use(app.recordMetrics)
-			router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+			router.Get("/posts", func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusOK)
 			})
 
@@ -148,4 +148,21 @@ func TestRecordMetricsPanic(t *testing.T) {
 	}
 	assertAttr(t, points[0], "http.route", "/boom")
 	assertStatus(t, points[0], 500)
+}
+
+func TestRecordMetricsSkipsProbes(t *testing.T) {
+	app, reader := newMetricsTestApp(t)
+
+	router := chi.NewRouter()
+	router.Use(app.recordMetrics)
+	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {})
+	router.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {})
+
+	for _, path := range []string{"/healthz", "/readyz"} {
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	}
+
+	if points := durationPoints(t, reader); len(points) != 0 {
+		t.Errorf("got %d data points for probe requests, want 0", len(points))
+	}
 }

@@ -221,6 +221,13 @@ func (app *application) recoverPanic(next http.Handler) http.Handler {
 
 func (app *application) recordMetrics(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		// Probes aren't recorded
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
 		ctx := r.Context()
 		method := attribute.String("http.request.method", r.Method)
 
