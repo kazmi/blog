@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -198,5 +199,53 @@ func TestRegisterPoolMetrics(t *testing.T) {
 
 	if want := int64(pool.Config().MaxConns); gotMax != want {
 		t.Errorf("db.client.connection.max = %d, want %d", gotMax, want)
+	}
+}
+
+func TestLoginAttemptsMetric(t *testing.T) {
+	app := newTestAppWithDB(t)
+
+	reader := sdkmetric.NewManualReader()
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	m, err := newMetrics(mp.Meter("test"))
+	if err != nil {
+		t.Fatalf("newMetrics: %v", err)
+	}
+	app.metrics = m
+
+	createTestUser(t, app, "a@example.com", "correct-password")
+
+	postJSON(app, "/v1/auth/login", `{"email":"a@example.com","password":"correct-password"}`)
+	postJSON(app, "/v1/auth/login", `{"email":"a@example.com","password":"wrong-password"}`)
+	postJSON(app, "/v1/auth/login", `{"email":"nobody@example.com","password":"whatever"}`)
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+
+	got := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, md := range sm.Metrics {
+			if md.Name != "auth.login.attempts" {
+				continue
+			}
+			sum, ok := md.Data.(metricdata.Sum[int64])
+			if !ok {
+				t.Fatalf("data is %T, want Sum[int64]", md.Data)
+			}
+			for _, dp := range sum.DataPoints {
+				if dp.Attributes.Len() != 1 {
+					t.Errorf("data point has %d attributes, want only outcome", dp.Attributes.Len())
+				}
+				v, _ := dp.Attributes.Value("outcome")
+				got[v.AsString()] = dp.Value
+			}
+		}
+	}
+
+	want := map[string]int64{"success": 1, "failure": 2}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("login attempts = %v, want %v", got, want)
 	}
 }

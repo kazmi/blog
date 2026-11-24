@@ -9,8 +9,9 @@ import (
 )
 
 type metrics struct {
-	duration metric.Float64Histogram
-	active   metric.Int64UpDownCounter
+	duration      metric.Float64Histogram
+	active        metric.Int64UpDownCounter
+	loginAttempts metric.Int64Counter
 }
 
 func newMetrics(m metric.Meter) (*metrics, error) {
@@ -35,7 +36,16 @@ func newMetrics(m metric.Meter) (*metrics, error) {
 		return nil, err
 	}
 
-	return &metrics{duration: duration, active: active}, nil
+	loginAttempts, err := m.Int64Counter(
+		"auth.login.attempts",
+		metric.WithUnit("{attempt}"),
+		metric.WithDescription("Login attempts, by outcome."),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &metrics{duration: duration, active: active, loginAttempts: loginAttempts}, nil
 }
 
 func registerPoolMetrics(m metric.Meter, pool *pgxpool.Pool) error {
@@ -90,4 +100,9 @@ func registerPoolMetrics(m metric.Meter, pool *pgxpool.Pool) error {
 		},
 		count, maxConns, waits, waitTime)
 	return err
+}
+
+func (app *application) recordLogin(ctx context.Context, outcome string) {
+	app.metrics.loginAttempts.Add(ctx, 1,
+		metric.WithAttributes(attribute.String("outcome", outcome)))
 }
