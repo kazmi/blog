@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/kazmi/blog/api/internal/testdb"
 	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -164,5 +165,38 @@ func TestRecordMetricsSkipsProbes(t *testing.T) {
 
 	if points := durationPoints(t, reader); len(points) != 0 {
 		t.Errorf("got %d data points for probe requests, want 0", len(points))
+	}
+}
+
+func TestRegisterPoolMetrics(t *testing.T) {
+	pool := testdb.New(t)
+
+	reader := sdkmetric.NewManualReader()
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	if err := registerPoolMetrics(mp.Meter("test"), pool); err != nil {
+		t.Fatalf("registerPoolMetrics: %v", err)
+	}
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+
+	var gotMax int64 = -1
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != "db.client.connection.max" {
+				continue
+			}
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok || len(sum.DataPoints) != 1 {
+				t.Fatalf("max data = %#v, want one Sum[int64] point", m.Data)
+			}
+			gotMax = sum.DataPoints[0].Value
+		}
+	}
+
+	if want := int64(pool.Config().MaxConns); gotMax != want {
+		t.Errorf("db.client.connection.max = %d, want %d", gotMax, want)
 	}
 }

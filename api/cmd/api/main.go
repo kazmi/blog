@@ -15,6 +15,7 @@ import (
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
 	"github.com/kazmi/blog/api/internal/telemetry"
+	otelruntime "go.opentelemetry.io/contrib/instrumentation/runtime"
 )
 
 const (
@@ -87,9 +88,19 @@ func main() {
 		}
 	}()
 
-	m, err := newMetrics(mp.Meter("github.com/kazmi/blog/api"))
+	meter := mp.Meter("github.com/kazmi/blog/api")
+
+	m, err := newMetrics(meter)
 	if err != nil {
 		logger.Error("create metrics", "err", err)
+		os.Exit(1)
+	}
+	if err := registerPoolMetrics(meter, db); err != nil {
+		logger.Error("register pool metrics", "err", err)
+		os.Exit(1)
+	}
+	if err := otelruntime.Start(otelruntime.WithMeterProvider(mp)); err != nil {
+		logger.Error("start runtime metrics", "err", err)
 		os.Exit(1)
 	}
 
