@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +14,7 @@ import (
 )
 
 func TestHealthCheck(t *testing.T) {
-	app := &application{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	app := newTestApp()
 	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	response := httptest.NewRecorder()
 
@@ -42,7 +41,8 @@ func TestHealthCheck(t *testing.T) {
 
 func TestReadyzUnavailable(t *testing.T) {
 	var logs bytes.Buffer
-	app := &application{logger: slog.New(slog.NewTextHandler(&logs, nil))}
+	app := *newTestApp()
+	app.logger = slog.New(slog.NewTextHandler(&logs, nil))
 
 	pool, err := pgxpool.New(context.Background(), "postgresql://x:x@127.0.0.1:1/x")
 	if err != nil {

@@ -13,6 +13,8 @@ services:
       DB_NAME: ${POSTGRES_DB}
       DB_SSLMODE: disable
       JWT_SECRET: ${JWT_SECRET}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+      OTEL_METRIC_EXPORT_INTERVAL: 5000
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,7 +46,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  otel:
+    image: grafana/otel-lgtm
+    ports:
+      - "3000:3000" # Grafana
+      - "4318:4318" # OTLP/HTTP
+    volumes:
+      - otel-data:/data
 
 volumes:
   postgres-data:
   redis-data:
+  otel-data:

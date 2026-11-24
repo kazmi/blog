@@ -11,8 +11,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazmi/blog/api/internal/data"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/time/rate"
 )
 
@@ -213,5 +216,38 @@ func (app *application) recoverPanic(next http.Handler) http.Handler {
 			app.serverErrorResponse(w, r, fmt.Errorf("panic: %v", rec))
 		}()
 		next.ServeHTTP(w, r)
+	})
+}
+
+func (app *application) recordMetrics(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		// Probes aren't recorded
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		ctx := r.Context()
+		method := attribute.String("http.request.method", r.Method)
+
+		app.metrics.active.Add(ctx, 1, metric.WithAttributes(method))
+		defer app.metrics.active.Add(ctx, -1, metric.WithAttributes(method))
+
+		start := time.Now()
+		lw := newLogResponseWriter(w)
+
+		next.ServeHTTP(lw, r)
+
+		route := chi.RouteContext(ctx).RoutePattern()
+		if route == "" {
+			route = "unmatched"
+		}
+
+		app.metrics.duration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(
+			method,
+			attribute.String("http.route", route),
+			attribute.Int("http.response.status_code", lw.statusCode),
+		))
 	})
 }
