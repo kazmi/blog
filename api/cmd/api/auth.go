@@ -62,7 +62,11 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !app.hasher.Check(user.PasswordHash, input.Password) {
+	_, span := app.tracer.Start(r.Context(), "bcrypt compare")
+	passwordOK := app.hasher.Check(user.PasswordHash, input.Password)
+	span.End()
+
+	if !passwordOK {
 		app.recordLogin(r.Context(), "failure")
 		app.invalidCredentialsResponse(w, r)
 		return
