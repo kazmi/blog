@@ -258,6 +258,8 @@ The API sends traces over OTLP/HTTP to the same collector as the metrics, using 
 
 Every request creates a server span named from the method and the route pattern, for example `GET /v1/me`. Requests that match no route are named `GET unmatched`. A span records the method, route, path (without the query string) and status code. Responses with a 5xx status mark the span as an error, and a recovered panic is recorded on it as an `exception` event with its stack trace. `/healthz` and `/readyz` create no spans. No span contains a request body, an `Authorization` header or a cookie.
 
+Each database query is a child span (for example `query SELECT`) with the SQL text in `db.query.text`. Parameter values are never recorded. The password check in login has its own `bcrypt compare` span.
+
 The API reads the `traceparent` header, so a caller's trace continues through the API.
 
 ### Finding a request

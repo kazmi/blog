@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 	"github.com/kazmi/blog/api/internal/auth"
@@ -156,6 +157,8 @@ func openDB(ctx context.Context, cfg config) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	poolCfg.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithQuerySpanNamePrefix())
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
