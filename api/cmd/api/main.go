@@ -41,7 +41,7 @@ type application struct {
 func main() {
 	_ = godotenv.Load()
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := slog.New(telemetry.NewTraceHandler(slog.NewJSONHandler(os.Stdout, nil)))
 
 	cfg, err := loadConfig()
 	if err != nil {

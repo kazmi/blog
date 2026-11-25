@@ -215,7 +215,7 @@ func (app *application) recoverPanic(next http.Handler) http.Handler {
 			if rec == http.ErrAbortHandler {
 				panic(rec)
 			}
-			app.logger.Error("panic stack", "stack", string(debug.Stack()))
+			app.logger.ErrorContext(r.Context(), "panic stack", "stack", string(debug.Stack()))
 
 			err := fmt.Errorf("panic: %v", rec)
 			trace.SpanFromContext(r.Context()).RecordError(err, trace.WithStackTrace(true))
