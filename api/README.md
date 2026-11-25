@@ -221,7 +221,7 @@ Export is configured with the standard `OTEL_*` variables, which the SDK reads i
 
 | Variable                      | Description                                                                  |
 |-------------------------------|------------------------------------------------------------------------------|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector address, such as `http://localhost:4318`. Nothing is exported if unset |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector address, such as `http://localhost:4318`. Metrics and traces aren't exported if unset |
 | `OTEL_SERVICE_NAME`           | Defaults to `blog-api`                                                       |
 | `OTEL_RESOURCE_ATTRIBUTES`    | For example `deployment.environment.name=production,service.version=<sha>`   |
 | `OTEL_METRIC_EXPORT_INTERVAL` | In milliseconds, default `60000`                                             |
@@ -251,6 +251,32 @@ sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"
 # Duration (p95)
 histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket[1m])))
 ```
+
+## Tracing
+
+The API sends traces over OTLP/HTTP to the same collector as the metrics, using the same `OTEL_EXPORTER_OTLP_ENDPOINT`. With no endpoint set, spans are created but not exported, and no collector is needed.
+
+Every request creates a server span named from the method and the route pattern, for example `GET /v1/me`. Requests that match no route are named `GET unmatched`. A span records the method, route, path (without the query string) and status code. Responses with a 5xx status mark the span as an error, and a recovered panic is recorded on it as an `exception` event with its stack trace. `/healthz` and `/readyz` create no spans. No span contains a request body, an `Authorization` header or a cookie.
+
+The API reads the `traceparent` header, so a caller's trace continues through the API.
+
+### Finding a request
+
+Each response carries an `X-Trace-ID` header, and every log line written while handling a request has `trace_id` and `span_id` fields. Quote the header when reporting a problem, then:
+
+- In Grafana (`http://localhost:3000`), open Explore, choose **Tempo**, open the **Trace ID** tab and paste the ID.
+- To find the log lines, search the output for the same ID.
+
+### Sampling
+
+Every request is sampled by default. To sample a fraction instead, set `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG`:
+
+```
+OTEL_TRACES_SAMPLER=parentbased_traceidratio
+OTEL_TRACES_SAMPLER_ARG=0.1
+```
+
+`OTEL_BSP_SCHEDULE_DELAY` sets how often finished spans are sent, in milliseconds (default `5000`).
 
 ## Migrations
 
@@ -369,6 +395,6 @@ api/
 - **`cmd/api/`** contains the application-specific code for the API: loading configuration, running the server, reading and writing HTTP requests, routing and, later, authentication.
 - **`cmd/migrate/`** is a separate command that applies the migrations. See [Migrations](#migrations).
 - **`cmd/seed/`** is a separate command that creates the author account. See [Seeding](#seeding).
-- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models), `dbconfig` (the database connection string, shared by all three commands), `telemetry` (OpenTelemetry setup, see [Metrics](#metrics)) and `testdb` (the test database helper). The commands in `cmd/` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
+- **`internal/`** contains ancillary packages used by the API: database access, data validation, sending emails and so on. Basically, any code that isn't application-specific and can potentially be reused lives here. Currently: `auth` (password hashing and JWT tokens), `data` (database models), `dbconfig` (the database connection string, shared by all three commands), `telemetry` (OpenTelemetry setup and the trace-aware log handler, see [Metrics](#metrics) and [Tracing](#tracing)) and `testdb` (the test database helper). The commands in `cmd/` import packages from `internal`, never the other way around. Go also forbids importing `internal` packages from outside this module.
 - **`migrations/`** contains the SQL migration files for the database. See [Migrations](#migrations).
 - **`remote/`** contains configuration files and setup scripts for the production server.
