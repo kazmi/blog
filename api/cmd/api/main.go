@@ -16,6 +16,9 @@ import (
 	"github.com/kazmi/blog/api/internal/data"
 	"github.com/kazmi/blog/api/internal/telemetry"
 	otelruntime "go.opentelemetry.io/contrib/instrumentation/runtime"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -32,12 +35,13 @@ type application struct {
 	hasher        *auth.Hasher
 	models        data.Models
 	metrics       *metrics
+	tracer        trace.Tracer
 }
 
 func main() {
 	_ = godotenv.Load()
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := slog.New(telemetry.NewTraceHandler(slog.NewJSONHandler(os.Stdout, nil)))
 
 	cfg, err := loadConfig()
 	if err != nil {
@@ -88,6 +92,25 @@ func main() {
 		}
 	}()
 
+	tp, err := telemetry.NewTraceProvider(ctx)
+	if err != nil {
+		logger.Error("create tracer provider", "err", err)
+		os.Exit(1)
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := tp.Shutdown(shutdownCtx); err != nil {
+			logger.Error("tracer shutdown", "err", err)
+		}
+	}()
+
+	otel.SetTracerProvider(tp)
+	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(
+		propagation.TraceContext{},
+		propagation.Baggage{},
+	))
+
 	meter := mp.Meter("github.com/kazmi/blog/api")
 
 	m, err := newMetrics(meter)
@@ -113,6 +136,7 @@ func main() {
 		hasher:        hasher,
 		models:        data.NewModels(db),
 		metrics:       m,
+		tracer:        tp.Tracer("github.com/kazmi/blog/api"),
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.port)))

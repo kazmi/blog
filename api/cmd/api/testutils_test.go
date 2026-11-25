@@ -13,6 +13,8 @@ import (
 	"github.com/kazmi/blog/api/internal/testdb"
 	"go.opentelemetry.io/otel/metric/noop"
 	"golang.org/x/crypto/bcrypt"
+
+	tracenoop "go.opentelemetry.io/otel/trace/noop"
 )
 
 func newTestHasher(t testing.TB) *auth.Hasher {
@@ -49,6 +51,7 @@ func newTestApp() *application {
 		config:  config{env: "test"},
 		logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 		metrics: m,
+		tracer:  tracenoop.NewTracerProvider().Tracer("test"),
 	}
 }
 

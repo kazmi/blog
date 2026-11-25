@@ -14,8 +14,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazmi/blog/api/internal/data"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/time/rate"
 )
 
@@ -211,12 +215,58 @@ func (app *application) recoverPanic(next http.Handler) http.Handler {
 			if rec == http.ErrAbortHandler {
 				panic(rec)
 			}
-			app.logger.Error("panic stack", "stack", string(debug.Stack()))
+			app.logger.ErrorContext(r.Context(), "panic stack", "stack", string(debug.Stack()))
+
+			err := fmt.Errorf("panic: %v", rec)
+			trace.SpanFromContext(r.Context()).RecordError(err, trace.WithStackTrace(true))
+
 			w.Header().Set("connection", "close")
-			app.serverErrorResponse(w, r, fmt.Errorf("panic: %v", rec))
+			app.serverErrorResponse(w, r, err)
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (app *application) traceRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc((func(w http.ResponseWriter, r *http.Request) {
+
+		// Probes aren't recorded
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
+		ctx, span := app.tracer.Start(ctx, r.Method,
+			trace.WithSpanKind(trace.SpanKindServer),
+			trace.WithAttributes(
+				attribute.String("http.request.method", r.Method),
+				attribute.String("url.path", r.URL.Path),
+			),
+		)
+		defer span.End()
+
+		if sc := span.SpanContext(); sc.IsValid() {
+			w.Header().Set("X-Trace-ID", sc.TraceID().String())
+		}
+
+		lw := newLogResponseWriter(w)
+		next.ServeHTTP(lw, r.WithContext(ctx))
+
+		route := chi.RouteContext(ctx).RoutePattern()
+		if route == "" {
+			route = "unmatched"
+		}
+
+		span.SetName(r.Method + " " + route)
+		span.SetAttributes(
+			attribute.String("http.route", route),
+			attribute.Int("http.response.status_code", lw.statusCode),
+		)
+		if lw.statusCode >= 500 {
+			span.SetStatus(codes.Error, http.StatusText(lw.statusCode))
+		}
+	}))
 }
 
 func (app *application) recordMetrics(next http.Handler) http.Handler {

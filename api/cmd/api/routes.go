@@ -9,6 +9,7 @@ import (
 func (app *application) routes() http.Handler {
 	router := chi.NewRouter()
 
+	router.Use(app.traceRequests)
 	router.Use(app.logRequests)
 	router.Use(app.recordMetrics)
 	router.Use(app.recoverPanic)
