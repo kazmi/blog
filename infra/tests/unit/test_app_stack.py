@@ -357,7 +357,7 @@ def test_secrets_are_readable_only_by_name(template):
             if "secretsmanager:GetSecretValue" in actions:
                 assert statement["Resource"] != "*"
 
-                
+
 def test_outputs(template):
     template.has_output("ClusterName", {})
     template.has_output("MigrateTaskFamily", {})
