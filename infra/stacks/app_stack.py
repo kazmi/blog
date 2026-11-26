@@ -2,13 +2,16 @@ from aws_cdk import CfnOutput, RemovalPolicy, Stack
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecr as ecr
 from aws_cdk import aws_ecs as ecs
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_rds as rds
 from constructs import Construct
 
 
 class AppStack(Stack):
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(
+        self, scope: Construct, construct_id: str, deploy_role: iam.IRole, **kwargs
+    ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         DB_SECRET_FIELDS = {
@@ -108,6 +111,48 @@ class AppStack(Stack):
         )
 
         api_repo.grant_pull(self.migrate_task.obtain_execution_role())
+
+        iam.Policy(
+            self,
+            "DeployRunMigration",
+            roles=[deploy_role],
+            statements=[
+                iam.PolicyStatement(
+                    actions=[
+                        "ecs:DescribeTaskDefinition",
+                        "ecs:RegisterTaskDefinition",
+                        "ecs:DescribeTasks",
+                    ],
+                    resources=["*"],
+                ),
+                iam.PolicyStatement(
+                    actions=["ecs:RunTask"],
+                    resources=[
+                        (
+                            f"arn:aws:ecs:{self.region}:{self.account}"
+                            f":task-definition/{self.migrate_task.family}:*"
+                        ),
+                    ],
+                    conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}},
+                ),
+                iam.PolicyStatement(
+                    actions=["iam:PassRole"],
+                    resources=[
+                        self.migrate_task.obtain_execution_role().role_arn,
+                        self.migrate_task.task_role.role_arn,
+                    ],
+                    conditions={
+                        "StringEquals": {
+                            "iam:PassedToService": "ecs-tasks.amazonaws.com"
+                        }
+                    },
+                ),
+                iam.PolicyStatement(
+                    actions=["cloudformation:DescribeStacks"],
+                    resources=[self.stack_id],
+                ),
+            ],
+        )
 
         CfnOutput(self, "ClusterName", value=self.cluster.cluster_name)
         CfnOutput(self, "MigrateTaskFamily", value=self.migrate_task.family)
