@@ -5,6 +5,7 @@ from aws_cdk import aws_ecs as ecs
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_rds as rds
+from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
 
@@ -111,6 +112,54 @@ class AppStack(Stack):
         )
 
         api_repo.grant_pull(self.migrate_task.obtain_execution_role())
+
+        jwt_secret = secretsmanager.Secret(
+            self,
+            "JwtSecret",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                password_length=48, exclude_punctuation=True
+            ),
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        api_log_group = logs.LogGroup(
+            self,
+            "ApiLogs",
+            retention=logs.RetentionDays.ONE_WEEK,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.api_task = ecs.FargateTaskDefinition(
+            self,
+            "ApiTask",
+            cpu=256,
+            memory_limit_mib=512,
+            runtime_platform=ecs.RuntimePlatform(
+                cpu_architecture=ecs.CpuArchitecture.ARM64,
+                operating_system_family=ecs.OperatingSystemFamily.LINUX,
+            ),
+        )
+
+        self.api_task.add_container(
+            "api",
+            image=ecs.ContainerImage.from_registry(
+                "public.ecr.aws/docker/library/busybox"
+            ),
+            port_mappings=[ecs.PortMapping(container_port=4000)],
+            environment={"PORT": "4000", "APP_ENV": "development"},
+            secrets={
+                **{
+                    env_name: ecs.Secret.from_secrets_manager(self.db.secret, field)
+                    for env_name, field in DB_SECRET_FIELDS.items()
+                },
+                "JWT_SECRET": ecs.Secret.from_secrets_manager(jwt_secret),
+            },
+            logging=ecs.LogDrivers.aws_logs(
+                stream_prefix="api", log_group=api_log_group
+            ),
+        )
+
+        api_repo.grant_pull(self.api_task.obtain_execution_role())
 
         iam.Policy(
             self,
