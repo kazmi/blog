@@ -94,8 +94,8 @@ def test_secrets_are_deleted_with_the_stack(template):
 
 
 def test_database_security_group_has_no_ingress(template):
-    template.resource_count_is("AWS::EC2::SecurityGroup", 2)
-    template.resource_count_is("AWS::EC2::SecurityGroupIngress", 1)
+    template.resource_count_is("AWS::EC2::SecurityGroup", 4)
+    template.resource_count_is("AWS::EC2::SecurityGroupIngress", 3)
     template.has_resource_properties(
         "AWS::EC2::SecurityGroup",
         {
@@ -356,6 +356,24 @@ def test_secrets_are_readable_only_by_name(template):
             actions = actions if isinstance(actions, list) else [actions]
             if "secretsmanager:GetSecretValue" in actions:
                 assert statement["Resource"] != "*"
+
+
+def test_service_rolls_back_a_failed_deployment(template):
+    template.has_resource_properties(
+        "AWS::ECS::Service",
+        {
+            "DeploymentConfiguration": Match.object_like(
+                {"DeploymentCircuitBreaker": {"Enable": True, "Rollback": True}}
+            ),
+        },
+    )
+
+
+def test_target_group_checks_readyz(template):
+    template.has_resource_properties(
+        "AWS::ElasticLoadBalancingV2::TargetGroup",
+        {"HealthCheckPath": "/readyz", "Port": 4000},
+    )
 
 
 def test_outputs(template):

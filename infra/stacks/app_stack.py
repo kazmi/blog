@@ -1,7 +1,8 @@
-from aws_cdk import CfnOutput, RemovalPolicy, Stack
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecr as ecr
 from aws_cdk import aws_ecs as ecs
+from aws_cdk import aws_elasticloadbalancingv2 as elbv2
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_rds as rds
@@ -161,6 +162,57 @@ class AppStack(Stack):
 
         api_repo.grant_pull(self.api_task.obtain_execution_role())
 
+        alb_sg = ec2.SecurityGroup(
+            self, "AlbSg", vpc=self.vpc, description="Load balancer"
+        )
+        alb_sg.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(80), "HTTP")
+
+        service_sg = ec2.SecurityGroup(
+            self, "ApiServiceSg", vpc=self.vpc, description="API service"
+        )
+        service_sg.add_ingress_rule(
+            alb_sg, ec2.Port.tcp(4000), "From the load balancer"
+        )
+        self.db.connections.allow_default_port_from(service_sg, "API service")
+
+        self.alb = elbv2.ApplicationLoadBalancer(
+            self,
+            "Alb",
+            vpc=self.vpc,
+            internet_facing=True,
+            security_group=alb_sg,
+            vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PUBLIC),
+        )
+
+        self.api_service = ecs.FargateService(
+            self,
+            "ApiService",
+            cluster=self.cluster,
+            task_definition=self.api_task,
+            desired_count=0,  # the first deploy raises it
+            security_groups=[service_sg],
+            vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PUBLIC),
+            assign_public_ip=True,
+            circuit_breaker=ecs.DeploymentCircuitBreaker(rollback=True),
+            min_healthy_percent=100,
+            max_healthy_percent=200,
+            health_check_grace_period=Duration.seconds(30),
+        )
+
+        listener = self.alb.add_listener("Http", port=80, open=False)
+        listener.add_targets(
+            "Api",
+            port=4000,
+            protocol=elbv2.ApplicationProtocol.HTTP,
+            targets=[self.api_service],
+            health_check=elbv2.HealthCheck(
+                path="/readyz",
+                healthy_http_codes="200",
+                interval=Duration.seconds(15),
+            ),
+            deregistration_delay=Duration.seconds(10),
+        )
+
         iam.Policy(
             self,
             "DeployRunMigration",
@@ -211,6 +263,30 @@ class AppStack(Stack):
             ],
         )
 
+        iam.Policy(
+            self,
+            "DeployApiService",
+            roles=[deploy_role],
+            statements=[
+                iam.PolicyStatement(
+                    actions=["ecs:UpdateService", "ecs:DescribeServices"],
+                    resources=[self.api_service.service_arn],
+                ),
+                iam.PolicyStatement(
+                    actions=["iam:PassRole"],
+                    resources=[
+                        self.api_task.obtain_execution_role().role_arn,
+                        self.api_task.task_role.role_arn,
+                    ],
+                    conditions={
+                        "StringEquals": {
+                            "iam:PassedToService": "ecs-tasks.amazonaws.com"
+                        }
+                    },
+                ),
+            ],
+        )
+
         CfnOutput(self, "ClusterName", value=self.cluster.cluster_name)
         CfnOutput(self, "MigrateTaskFamily", value=self.migrate_task.family)
         CfnOutput(self, "TaskSecurityGroupId", value=task_sg.security_group_id)
@@ -219,3 +295,6 @@ class AppStack(Stack):
             "PublicSubnetIds",
             value=",".join(subnet.subnet_id for subnet in self.vpc.public_subnets),
         )
+        CfnOutput(self, "ServiceName", value=self.api_service.service_name)
+        CfnOutput(self, "ApiTaskFamily", value=self.api_task.family)
+        CfnOutput(self, "AlbUrl", value=f"http://{self.alb.load_balancer_dns_name}")
