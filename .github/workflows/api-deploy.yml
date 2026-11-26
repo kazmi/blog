@@ -80,6 +80,8 @@ jobs:
           family=$(out MigrateTaskFamily)
           subnets=$(out PublicSubnetIds)
           sg=$(out TaskSecurityGroupId)
+          service=$(out ServiceName)
+          api_family=$(out ApiTaskFamily)
           {
             echo "cluster=$cluster"
             echo "family=$family"
