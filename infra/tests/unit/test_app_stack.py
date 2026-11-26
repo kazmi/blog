@@ -330,6 +330,34 @@ def api_container(template):
     raise AssertionError("no api container found")
 
 
+def test_api_container_receives_secrets_through_ecs_secrets(template):
+    names = {s["Name"] for s in api_container(template)["Secrets"]}
+    assert names == {
+        "JWT_SECRET",
+        "DB_HOST",
+        "DB_PORT",
+        "DB_USER",
+        "DB_PASSWORD",
+        "DB_NAME",
+    }
+
+
+def test_api_container_environment_holds_no_secrets(template):
+    container = api_container(template)
+    secret_names = {s["Name"] for s in container["Secrets"]}
+    env_names = {e["Name"] for e in container.get("Environment", [])}
+    assert not (env_names & secret_names)
+
+
+def test_secrets_are_readable_only_by_name(template):
+    for policy in template.find_resources("AWS::IAM::Policy").values():
+        for statement in policy["Properties"]["PolicyDocument"]["Statement"]:
+            actions = statement["Action"]
+            actions = actions if isinstance(actions, list) else [actions]
+            if "secretsmanager:GetSecretValue" in actions:
+                assert statement["Resource"] != "*"
+
+                
 def test_outputs(template):
     template.has_output("ClusterName", {})
     template.has_output("MigrateTaskFamily", {})
