@@ -3,12 +3,14 @@ import pytest
 from aws_cdk.assertions import Match, Template
 
 from stacks.app_stack import AppStack
+from stacks.registry_stack import RegistryStack
 
 
 @pytest.fixture(scope="module")
 def template() -> Template:
     app = core.App()
-    stack = AppStack(app, "app")
+    registry = RegistryStack(app, "registry")
+    stack = AppStack(app, "app", deploy_role=registry.deploy_role)
     return Template.from_stack(stack)
 
 
@@ -141,6 +143,31 @@ def test_execution_role_can_pull_from_the_api_repo(template):
                                 "Action": Match.array_with(["ecr:BatchGetImage"]),
                             }
                         )
+                    ]
+                )
+            }
+        },
+    )
+
+
+def test_deploy_role_can_run_the_migration_task(template):
+    template.has_resource_properties(
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like({"Action": "ecs:RunTask"}),
+                        Match.object_like(
+                            {
+                                "Action": "iam:PassRole",
+                                "Condition": {
+                                    "StringEquals": {
+                                        "iam:PassedToService": "ecs-tasks.amazonaws.com"
+                                    }
+                                },
+                            }
+                        ),
                     ]
                 )
             }

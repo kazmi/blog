@@ -12,7 +12,7 @@ env = cdk.Environment(
     account=os.getenv("CDK_DEFAULT_ACCOUNT"), region=os.getenv("CDK_DEFAULT_REGION")
 )
 
-RegistryStack(app, "BlogRegistry", env=env)
-AppStack(app, "BlogApp", env=env)
+registry = RegistryStack(app, "BlogRegistry", env=env)
+AppStack(app, "BlogApp", env=env, deploy_role=registry.deploy_role)
 
 app.synth()
