@@ -121,7 +121,6 @@ class AppStack(Stack):
                     actions=[
                         "ecs:DescribeTaskDefinition",
                         "ecs:RegisterTaskDefinition",
-                        "ecs:DescribeTasks",
                     ],
                     resources=["*"],
                 ),
@@ -134,6 +133,15 @@ class AppStack(Stack):
                         ),
                     ],
                     conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}},
+                ),
+                iam.PolicyStatement(
+                    actions=["ecs:DescribeTasks"],
+                    resources=[
+                        (
+                            f"arn:aws:ecs:{self.region}:{self.account}"
+                            f":task/{self.cluster.cluster_name}/*"
+                        ),
+                    ],
                 ),
                 iam.PolicyStatement(
                     actions=["iam:PassRole"],
