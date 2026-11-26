@@ -175,6 +175,26 @@ def test_deploy_role_can_run_the_migration_task(template):
     )
 
 
+def test_deploy_role_describes_tasks_only_on_the_cluster(template):
+    template.has_resource_properties(
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "Action": "ecs:DescribeTasks",
+                                "Resource": Match.not_("*"),
+                            }
+                        )
+                    ]
+                )
+            }
+        },
+    )
+
+
 def test_migration_container_gets_db_settings_from_the_secret(template):
     def from_secret(env_name, field):
         return Match.object_like(
