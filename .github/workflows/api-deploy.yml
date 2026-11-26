@@ -6,6 +6,7 @@ on:
     paths:
       - "api/**"
       - ".github/workflows/api-deploy.yml"
+      - ".github/actions/run-ecs-one-off-task/**"
   workflow_dispatch:
 
 concurrency:
@@ -22,6 +23,8 @@ jobs:
   build:
     needs: ci
     runs-on: ubuntu-24.04-arm
+    outputs:
+      image: ${{ steps.push.outputs.image }}
     permissions:
       id-token: write
       contents: read
@@ -39,7 +42,52 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build, tag and push docker image to Amazon ECR
+        id: push
         run: |
           IMAGE=${{ steps.ecr.outputs.registry }}/blog-api:${{ github.sha }}
           docker build -t "$IMAGE" api
           docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+  migrate:
+    needs: build
+    if: ${{ vars.DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Read the BlogApp stack outputs
+        id: stack
+        run: |
+          out() {
+            aws cloudformation describe-stacks --stack-name BlogApp \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          cluster=$(out ClusterName)
+          family=$(out MigrateTaskFamily)
+          subnets=$(out PublicSubnetIds)
+          sg=$(out TaskSecurityGroupId)
+          {
+            echo "cluster=$cluster"
+            echo "family=$family"
+            echo "subnets=$subnets"
+            echo "security-group=$sg"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/run-ecs-one-off-task
+        with:
+          cluster: ${{ steps.stack.outputs.cluster }}
+          family: ${{ steps.stack.outputs.family }}
+          container-name: migrate
+          image: ${{ needs.build.outputs.image }}
+          subnets: ${{ steps.stack.outputs.subnets }}
+          security-group: ${{ steps.stack.outputs.security-group }}
