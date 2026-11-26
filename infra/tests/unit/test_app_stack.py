@@ -64,12 +64,24 @@ def test_database_is_deleted_with_the_stack(template):
 
 
 def test_database_secret(template):
-    template.resource_count_is("AWS::SecretsManager::Secret", 1)
+    template.resource_count_is("AWS::SecretsManager::Secret", 2)
     template.has_resource_properties(
         "AWS::SecretsManager::Secret",
         {
             "GenerateSecretString": {
                 "SecretStringTemplate": Match.string_like_regexp("blog_admin"),
+            }
+        },
+    )
+
+
+def test_jwt_secret_is_generated(template):
+    template.has_resource_properties(
+        "AWS::SecretsManager::Secret",
+        {
+            "GenerateSecretString": {
+                "PasswordLength": 48,
+                "ExcludePunctuation": True,
             }
         },
     )
@@ -95,6 +107,10 @@ def test_database_security_group_has_no_ingress(template):
 
 def test_ecs_cluster(template):
     template.resource_count_is("AWS::ECS::Cluster", 1)
+
+
+def test_two_task_definitions(template):
+    template.resource_count_is("AWS::ECS::TaskDefinition", 2)
 
 
 def test_migration_task_is_small_fargate_on_arm(template):
@@ -281,6 +297,37 @@ def test_migration_logs_go_to_a_short_lived_log_group(template):
             )
         },
     )
+
+
+def test_api_container_listens_on_4000_and_reads_jwt_secret_from_a_secret(template):
+    template.has_resource_properties(
+        "AWS::ECS::TaskDefinition",
+        {
+            "ContainerDefinitions": Match.array_with(
+                [
+                    Match.object_like(
+                        {
+                            "Name": "api",
+                            "PortMappings": [
+                                Match.object_like({"ContainerPort": 4000})
+                            ],
+                            "Secrets": Match.array_with(
+                                [Match.object_like({"Name": "JWT_SECRET"})]
+                            ),
+                        }
+                    )
+                ]
+            )
+        },
+    )
+
+
+def api_container(template):
+    for task in template.find_resources("AWS::ECS::TaskDefinition").values():
+        for container in task["Properties"]["ContainerDefinitions"]:
+            if container["Name"] == "api":
+                return container
+    raise AssertionError("no api container found")
 
 
 def test_outputs(template):
