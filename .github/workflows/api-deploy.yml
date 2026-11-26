@@ -53,6 +53,10 @@ jobs:
     needs: build
     if: ${{ vars.DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04-arm
+    outputs:
+      cluster: ${{ steps.stack.outputs.cluster }}
+      service: ${{ steps.stack.outputs.service }}
+      api-family: ${{ steps.stack.outputs.api-family }}
     permissions:
       id-token: write
       contents: read
@@ -81,6 +85,8 @@ jobs:
             echo "family=$family"
             echo "subnets=$subnets"
             echo "security-group=$sg"
+            echo "service=$service"
+            echo "api-family=$api_family"
           } >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/run-ecs-one-off-task
@@ -91,3 +97,51 @@ jobs:
           image: ${{ needs.build.outputs.image }}
           subnets: ${{ steps.stack.outputs.subnets }}
           security-group: ${{ steps.stack.outputs.security-group }}
+
+  deploy:
+    needs: [build, migrate]
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Render the task definition with the new image
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition-family: ${{ needs.migrate.outputs.api-family }}
+          container-name: api
+          image: ${{ needs.build.outputs.image }}
+
+      - name: Deploy to the service
+        id: ecs
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          cluster: ${{ needs.migrate.outputs.cluster }}
+          service: ${{ needs.migrate.outputs.service }}
+          desired-count: 1
+          wait-for-service-stability: true
+          wait-for-minutes: 10
+
+      - name: Check that the new revision is the one running
+        env:
+          CLUSTER: ${{ needs.migrate.outputs.cluster }}
+          SERVICE: ${{ needs.migrate.outputs.service }}
+          TASKDEF: ${{ steps.ecs.outputs.task-definition-arn }}
+        run: |
+          read -r ROLLOUT PRIMARY < <(aws ecs describe-services \
+            --cluster "$CLUSTER" --services "$SERVICE" \
+            --query "services[0].deployments[?status=='PRIMARY'] | [0].[rolloutState,taskDefinition]" \
+            --output text)
+          echo "rollout: $ROLLOUT, running: $PRIMARY"
+          if [ "$ROLLOUT" != "COMPLETED" ] || [ "$PRIMARY" != "$TASKDEF" ]; then
+            echo "::error::Deployment did not complete. The service is running $PRIMARY." >&2
+            exit 1
+          fi
