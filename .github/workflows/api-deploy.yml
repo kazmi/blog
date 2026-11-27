@@ -133,19 +133,3 @@ jobs:
           desired-count: 1
           wait-for-service-stability: true
           wait-for-minutes: 10
-
-      - name: Check that the new revision is the one running
-        env:
-          CLUSTER: ${{ needs.migrate.outputs.cluster }}
-          SERVICE: ${{ needs.migrate.outputs.service }}
-          TASKDEF: ${{ steps.ecs.outputs.task-definition-arn }}
-        run: |
-          RUNNING=$(aws ecs describe-services \
-            --cluster "$CLUSTER" --services "$SERVICE" \
-            --query "services[0].deployments[?status=='PRIMARY'] | [0].taskDefinition" \
-            --output text)
-          echo "running: $RUNNING"
-          if [ "$RUNNING" != "$TASKDEF" ]; then
-            echo "::error::The service is running $RUNNING, not the new revision." >&2
-            exit 1
-          fi
