@@ -9,12 +9,13 @@ COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
   -trimpath -ldflags="-s -w" \
-  -o /out/ ./cmd/api ./cmd/migrate
+  -o /out/ ./cmd/api ./cmd/migrate ./cmd/seed
 
 # runtime stage
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/api /api
 COPY --from=build /out/migrate /migrate
+COPY --from=build /out/seed /seed
 
 USER nonroot:nonroot
 

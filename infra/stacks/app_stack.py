@@ -1,3 +1,5 @@
+import json
+
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_ec2 as ec2
@@ -121,6 +123,57 @@ class AppStack(Stack):
         )
 
         api_repo.grant_pull(self.migrate_task.obtain_execution_role())
+
+        seed_user_secret = secretsmanager.Secret(
+            self,
+            "SeedUserSecret",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                secret_string_template=json.dumps(
+                    {"email": f"demo@{domain_name}", "display_name": "Demo User"}
+                ),
+                generate_string_key="password",
+                password_length=24,
+                exclude_punctuation=True,
+            ),
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.seed_task = ecs.FargateTaskDefinition(
+            self,
+            "SeedTask",
+            cpu=256,
+            memory_limit_mib=512,
+            runtime_platform=ecs.RuntimePlatform(
+                cpu_architecture=ecs.CpuArchitecture.ARM64,
+                operating_system_family=ecs.OperatingSystemFamily.LINUX,
+            ),
+        )
+
+        self.seed_task.add_container(
+            "seed",
+            image=ecs.ContainerImage.from_registry(
+                "public.ecr.aws/docker/library/busybox"
+            ),
+            entry_point=["/seed"],
+            secrets={
+                **{
+                    env_name: ecs.Secret.from_secrets_manager(self.db.secret, field)
+                    for env_name, field in DB_SECRET_FIELDS.items()
+                },
+                "SEED_EMAIL": ecs.Secret.from_secrets_manager(
+                    seed_user_secret, "email"
+                ),
+                "SEED_DISPLAY_NAME": ecs.Secret.from_secrets_manager(
+                    seed_user_secret, "display_name"
+                ),
+                "SEED_PASSWORD": ecs.Secret.from_secrets_manager(
+                    seed_user_secret, "password"
+                ),
+            },
+            logging=ecs.LogDrivers.aws_logs(stream_prefix="seed", log_group=log_group),
+        )
+
+        api_repo.grant_pull(self.seed_task.obtain_execution_role())
 
         jwt_secret = secretsmanager.Secret(
             self,
@@ -273,6 +326,10 @@ class AppStack(Stack):
                             f"arn:aws:ecs:{self.region}:{self.account}"
                             f":task-definition/{self.migrate_task.family}:*"
                         ),
+                        (
+                            f"arn:aws:ecs:{self.region}:{self.account}"
+                            f":task-definition/{self.seed_task.family}:*"
+                        ),
                     ],
                     conditions={"ArnEquals": {"ecs:cluster": self.cluster.cluster_arn}},
                 ),
@@ -318,6 +375,8 @@ class AppStack(Stack):
                     resources=[
                         self.api_task.obtain_execution_role().role_arn,
                         self.api_task.task_role.role_arn,
+                        self.seed_task.obtain_execution_role().role_arn,
+                        self.seed_task.task_role.role_arn,
                     ],
                     conditions={
                         "StringEquals": {
@@ -330,6 +389,7 @@ class AppStack(Stack):
 
         CfnOutput(self, "ClusterName", value=self.cluster.cluster_name)
         CfnOutput(self, "MigrateTaskFamily", value=self.migrate_task.family)
+        CfnOutput(self, "SeedTaskFamily", value=self.seed_task.family)
         CfnOutput(self, "TaskSecurityGroupId", value=task_sg.security_group_id)
         CfnOutput(
             self,
