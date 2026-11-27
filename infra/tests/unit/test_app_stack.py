@@ -71,7 +71,7 @@ def test_database_is_deleted_with_the_stack(template):
 
 
 def test_database_secret(template):
-    template.resource_count_is("AWS::SecretsManager::Secret", 2)
+    template.resource_count_is("AWS::SecretsManager::Secret", 3)
     template.has_resource_properties(
         "AWS::SecretsManager::Secret",
         {
@@ -117,7 +117,7 @@ def test_ecs_cluster(template):
 
 
 def test_two_task_definitions(template):
-    template.resource_count_is("AWS::ECS::TaskDefinition", 2)
+    template.resource_count_is("AWS::ECS::TaskDefinition", 3)
 
 
 def test_migration_task_is_small_fargate_on_arm(template):
@@ -148,6 +148,36 @@ def test_migration_container_runs_migrate(template):
                         }
                     )
                 ]
+            )
+        },
+    )
+
+
+def seed_container(template):
+    for task in template.find_resources("AWS::ECS::TaskDefinition").values():
+        for container in task["Properties"]["ContainerDefinitions"]:
+            if container["Name"] == "seed":
+                return container
+    raise AssertionError("no seed container found")
+
+
+def test_seed_container_runs_seed(template):
+    assert seed_container(template)["EntryPoint"] == ["/seed"]
+
+
+def test_seed_credentials_come_from_a_secret(template):
+    names = {s["Name"] for s in seed_container(template)["Secrets"]}
+    assert {"SEED_EMAIL", "SEED_DISPLAY_NAME", "SEED_PASSWORD"} <= names
+    env_names = {e["Name"] for e in seed_container(template).get("Environment", [])}
+    assert not env_names & {"SEED_EMAIL", "SEED_DISPLAY_NAME", "SEED_PASSWORD"}
+
+
+def test_seed_password_is_generated(template):
+    template.has_resource_properties(
+        "AWS::SecretsManager::Secret",
+        {
+            "GenerateSecretString": Match.object_like(
+                {"GenerateStringKey": "password", "PasswordLength": 24}
             )
         },
     )
