@@ -50,7 +50,7 @@ cdk destroy BlogApp
 | Stack          | Contents                                                       | Lifetime                              |
 |----------------|----------------------------------------------------------------|---------------------------------------|
 | `BlogRegistry` | ECR repository for the API image, GitHub deploy role           | Kept. The repository survives destroy |
-| `BlogApp`      | Network, database and the migration task (no API service yet)  | Deployed and destroyed as needed      |
+| `BlogApp`      | Network, database, one-off tasks, API service, load balancer, HTTPS | Deployed and destroyed as needed |
 
 The registry is a separate stack so that destroying the app doesn't delete the images the pipeline has pushed. Always name the stack you want to destroy. `cdk destroy --all` would also remove `BlogRegistry` from CloudFormation, and because the repository is retained, deploying the stack again would then fail with "already exists".
 
@@ -68,16 +68,40 @@ It also holds the GitHub OIDC provider and an IAM role that the `API Deploy` wor
 
 ### BlogApp
 
-The stack is disposable: deploy it for a demo, then destroy it. Everything in it is removed on destroy, including the database (no snapshot is kept) and its secret.
+The stack is disposable: deploy it for a demo, then destroy it. Everything in it is removed on destroy, including the database (no snapshot is kept) and its secrets. The domain and its hosted zone live outside the stack (see [Domain and HTTPS](#domain-and-https)).
 
 - **Network:** a VPC across two availability zones, each with a public subnet (route to the internet gateway) and an isolated subnet (no route out). There is no NAT gateway. Two zones are the minimum that RDS subnet groups and load balancers accept.
 - **Database:** PostgreSQL 18 on a `db.t4g.micro`, single-AZ, 20 GB gp3, encrypted, in the isolated subnets and not publicly accessible. The `blog_admin` credentials are generated into a Secrets Manager secret.
-- **Migration task:** an ECS cluster and a Fargate task definition (ARM64, 0.25 vCPU, 512 MB) that runs `/migrate` from the API image. The `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` variables come from the database secret, and the output goes to a log group that keeps 7 days.
-- **Security groups:** the task's group has no inbound rules, and the database accepts connections on its port only from that group.
+- **Cluster and one-off tasks:** an ECS cluster and two Fargate task definitions (ARM64, 0.25 vCPU, 512 MB). `MigrateTask` runs `/migrate` and `SeedTask` runs `/seed`, both from the API image. The `DB_*` variables come from the database secret. `SeedTask` also reads `SEED_EMAIL`, `SEED_DISPLAY_NAME` and `SEED_PASSWORD` from a generated `SeedUserSecret`. Their output goes to a log group that keeps 7 days.
+- **API service:** a Fargate task definition (`ApiTask`, same size) and a service that runs `/api` on port 4000. `JWT_SECRET` comes from a generated `JwtSecret`. The service uses a deployment circuit breaker that rolls back a failed deployment.
+- **Load balancer:** an internet-facing ALB. The HTTPS listener (443) uses an ACM certificate and forwards to the service. The HTTP listener (80) redirects to HTTPS. The target group checks `/readyz`.
+- **DNS:** an alias record `api.<domain>` points at the ALB.
+- **Security groups:** the one-off tasks' group has no inbound rules. The ALB accepts 80 and 443 from anywhere. The service accepts port 4000 only from the ALB. The database accepts its port only from the task and service groups.
+- **Deploy permissions:** the GitHub deploy role can register task definitions, run the one-off tasks, update the API service and read the stack outputs.
 
-The task definition holds a placeholder image. The stack doesn't know which API image to run, because that changes with every commit. To migrate, register a new revision of the task definition with the image tag from ECR, then start a task from it. A task started this way runs in the public subnets with a public IP, because the isolated subnets have no route to ECR, Secrets Manager or CloudWatch. For production you would use private subnets with a NAT gateway or VPC endpoints.
+The task definitions hold a placeholder image. The stack doesn't know which API image to run, because that changes with every commit. The `API Deploy` workflow registers a revision with the real image and updates the service. The one-off tasks run in the public subnets with a public IP, because the isolated subnets have no route to ECR, Secrets Manager or CloudWatch. For production you would use private subnets with a NAT gateway or VPC endpoints.
 
-`cdk deploy` prints the values needed to start the task: `ClusterName`, `MigrateTaskFamily`, `TaskSecurityGroupId` and `PublicSubnetIds`.
+`cdk deploy` prints these outputs, which the workflows read: `ClusterName`, `MigrateTaskFamily`, `SeedTaskFamily`, `TaskSecurityGroupId`, `PublicSubnetIds`, `ServiceName`, `ApiTaskFamily`, `AlbUrl` and `ApiUrl`.
+
+### Domain and HTTPS
+
+The API is served at `https://api.<domain>`. The domain comes from the CDK context value `domain_name` (default `mydemo.blog`). Override it with `cdk deploy BlogApp -c domain_name=example.com`.
+
+The domain and its Route 53 public hosted zone are created by hand and are not part of any stack, so `cdk destroy` leaves them in place. One-time setup:
+
+1. Register the domain with any registrar.
+2. Create a public hosted zone for it in Route 53.
+3. At the registrar, set the domain's nameservers to the four Route 53 ones.
+
+The stack looks the zone up, so the stack needs an account and region (`env`). It then creates the certificate, validates it through the zone and adds the `api` alias record. Alias records follow the load balancer, so the name keeps working after a destroy and redeploy.
+
+### Deploying
+
+1. `cdk deploy BlogApp`
+2. Run the `API Deploy` workflow. A CDK deploy leaves the service with no tasks (desired count 0) and the placeholder image, and the workflow puts the real image and `APP_ENV=production` in place.
+3. Run the `Seed` workflow with an image tag that contains `/seed`, to create the demo user. Read its password in Secrets Manager (`SeedUserSecret`).
+
+Set the repository variable `DEPLOY_ENABLED` to `false` before `cdk destroy BlogApp`, so a push to `main` doesn't try to deploy into a missing stack.
 
 ## Project structure
 
@@ -86,7 +110,7 @@ infra/
 ├── app.py                 # CDK app entry point: creates the stacks
 ├── cdk.json               # tells the CDK CLI how to run the app
 ├── stacks/
-│   ├── app_stack.py       # BlogApp: network, database, migration task
+│   ├── app_stack.py       # BlogApp: network, database, tasks, API service, ALB, DNS
 │   └── registry_stack.py  # BlogRegistry: the ECR repository and deploy role
 ├── tests/
 │   └── unit/              # stack tests (pytest and CDK assertions)
