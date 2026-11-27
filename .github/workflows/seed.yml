@@ -1,11 +1,11 @@
 name: Seed
 
 on:
- workflow_dispatch:
-  inputs:
-    image-tag:
-      description: Commit SHA of an image already in ECR that contains /seed
-      required: true
+  workflow_dispatch:
+    inputs:
+      image-tag:
+        description: Commit SHA of an image already in ECR that contains /seed
+        required: true
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
 
       - name: Login to Amazon ECR
         id: ecr
-        uses: aws-actions/amazon/ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@v2
 
       - name: Read the BlogApp stack outputs
         id: stack
