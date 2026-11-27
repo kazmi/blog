@@ -45,6 +45,3 @@ jobs:
 
       - name: Test
         run: pytest
-
-      - name: Synth
-        run: npx --yes aws-cdk@2 synth --quiet

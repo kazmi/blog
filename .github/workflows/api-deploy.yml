@@ -120,6 +120,8 @@ jobs:
           task-definition-family: ${{ needs.migrate.outputs.api-family }}
           container-name: api
           image: ${{ needs.build.outputs.image }}
+          environment-variables: |
+            APP_ENV=production
 
       - name: Deploy to the service
         id: ecs
