@@ -155,6 +155,7 @@ class AppStack(Stack):
                 "public.ecr.aws/docker/library/busybox"
             ),
             port_mappings=[ecs.PortMapping(container_port=4000)],
+            # APP_ENV is overridden to "production" by the deploy workflow.
             environment={"PORT": "4000", "APP_ENV": "development"},
             secrets={
                 **{
