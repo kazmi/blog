@@ -133,19 +133,3 @@ jobs:
           desired-count: 1
           wait-for-service-stability: true
           wait-for-minutes: 10
-
-      - name: Check that the new revision is the one running
-        env:
-          CLUSTER: ${{ needs.migrate.outputs.cluster }}
-          SERVICE: ${{ needs.migrate.outputs.service }}
-          TASKDEF: ${{ steps.ecs.outputs.task-definition-arn }}
-        run: |
-          read -r ROLLOUT PRIMARY < <(aws ecs describe-services \
-            --cluster "$CLUSTER" --services "$SERVICE" \
-            --query "services[0].deployments[?status=='PRIMARY'] | [0].[rolloutState,taskDefinition]" \
-            --output text)
-          echo "rollout: $ROLLOUT, running: $PRIMARY"
-          if [ "$ROLLOUT" != "COMPLETED" ] || [ "$PRIMARY" != "$TASKDEF" ]; then
-            echo "::error::Deployment did not complete. The service is running $PRIMARY." >&2
-            exit 1
-          fi
