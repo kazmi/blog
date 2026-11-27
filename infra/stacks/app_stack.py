@@ -1,4 +1,5 @@
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecr as ecr
 from aws_cdk import aws_ecs as ecs
@@ -6,6 +7,8 @@ from aws_cdk import aws_elasticloadbalancingv2 as elbv2
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_rds as rds
+from aws_cdk import aws_route53 as route53
+from aws_cdk import aws_route53_targets as targets
 from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
@@ -171,6 +174,7 @@ class AppStack(Stack):
             self, "AlbSg", vpc=self.vpc, description="Load balancer"
         )
         alb_sg.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(80), "HTTP")
+        alb_sg.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(443), "HTTPS")
 
         service_sg = ec2.SecurityGroup(
             self, "ApiServiceSg", vpc=self.vpc, description="API service"
@@ -189,6 +193,16 @@ class AppStack(Stack):
             vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PUBLIC),
         )
 
+        zone = route53.HostedZone.from_lookup(self, "Zone", domain_name=domain_name)
+        api_domain = f"api.{domain_name}"
+
+        certificate = acm.Certificate(
+            self,
+            "ApiCertificate",
+            domain_name=api_domain,
+            validation=acm.CertificateValidation.from_dns(zone),
+        )
+
         self.api_service = ecs.FargateService(
             self,
             "ApiService",
@@ -204,8 +218,10 @@ class AppStack(Stack):
             health_check_grace_period=Duration.seconds(30),
         )
 
-        listener = self.alb.add_listener("Http", port=80, open=False)
-        listener.add_targets(
+        http_listener = self.alb.add_listener(
+            "Https", port=443, certificates=[certificate], open=False
+        )
+        http_listener.add_targets(
             "Api",
             port=4000,
             protocol=elbv2.ApplicationProtocol.HTTP,
@@ -216,6 +232,25 @@ class AppStack(Stack):
                 interval=Duration.seconds(15),
             ),
             deregistration_delay=Duration.seconds(10),
+        )
+
+        self.alb.add_listener(
+            "Http",
+            port=80,
+            open=False,
+            default_action=elbv2.ListenerAction.redirect(
+                protocol="HTTPS", port="443", permanent=True
+            ),
+        )
+
+        route53.ARecord(
+            self,
+            "ApiRecord",
+            zone=zone,
+            record_name="api",
+            target=route53.RecordTarget.from_alias(
+                targets.LoadBalancerTarget(self.alb)
+            ),
         )
 
         iam.Policy(
@@ -303,3 +338,4 @@ class AppStack(Stack):
         CfnOutput(self, "ServiceName", value=self.api_service.service_name)
         CfnOutput(self, "ApiTaskFamily", value=self.api_task.family)
         CfnOutput(self, "AlbUrl", value=f"http://{self.alb.load_balancer_dns_name}")
+        CfnOutput(self, "ApiUrl", value=f"https://{api_domain}")

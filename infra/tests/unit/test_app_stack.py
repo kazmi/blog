@@ -383,6 +383,50 @@ def test_target_group_checks_readyz(template):
     )
 
 
+def test_https_listener_uses_the_certificate(template):
+    template.has_resource_properties(
+        "AWS::ElasticLoadBalancingV2::Listener",
+        {"Port": 443, "Protocol": "HTTPS", "Certificates": Match.any_value()},
+    )
+
+
+def test_http_listener_redirects_to_https(template):
+    template.has_resource_properties(
+        "AWS::ElasticLoadBalancingV2::Listener",
+        {
+            "Port": 80,
+            "DefaultActions": [
+                Match.object_like(
+                    {
+                        "Type": "redirect",
+                        "RedirectConfig": Match.object_like(
+                            {
+                                "Protocol": "HTTPS",
+                                "Port": "443",
+                                "StatusCode": "HTTP_301",
+                            }
+                        ),
+                    }
+                )
+            ],
+        },
+    )
+
+
+def test_certificate_is_for_the_api_domain_and_validated_by_dns(template):
+    template.has_resource_properties(
+        "AWS::CertificateManager::Certificate",
+        {"DomainName": "api.example.com", "ValidationMethod": "DNS"},
+    )
+
+
+def test_api_domain_points_at_the_load_balancer(template):
+    template.has_resource_properties(
+        "AWS::Route53::RecordSet",
+        {"Name": "api.example.com.", "Type": "A", "AliasTarget": Match.object_like({})},
+    )
+
+
 def test_outputs(template):
     template.has_output("ClusterName", {})
     template.has_output("MigrateTaskFamily", {})
