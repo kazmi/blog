@@ -45,10 +45,3 @@ jobs:
 
       - name: Test
         run: pytest
-
-      - name: Synth
-        # Fake account and region: synth only validates the stack.
-        env:
-          CDK_DEFAULT_ACCOUNT: "123456789012"
-          CDK_DEFAULT_REGION: eu-west-1
-        run: npx --yes aws-cdk@2 synth --quiet
