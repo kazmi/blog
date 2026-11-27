@@ -12,7 +12,12 @@ from constructs import Construct
 
 class AppStack(Stack):
     def __init__(
-        self, scope: Construct, construct_id: str, deploy_role: iam.IRole, **kwargs
+        self,
+        scope: Construct,
+        construct_id: str,
+        deploy_role: iam.IRole,
+        domain_name: str,
+        **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 

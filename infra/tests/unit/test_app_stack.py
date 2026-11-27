@@ -9,8 +9,15 @@ from stacks.registry_stack import RegistryStack
 @pytest.fixture(scope="module")
 def template() -> Template:
     app = core.App()
-    registry = RegistryStack(app, "registry")
-    stack = AppStack(app, "app", deploy_role=registry.deploy_role)
+    env = core.Environment(account="123456789012", region="eu-west-1")
+    registry = RegistryStack(app, "registry", env=env)
+    stack = AppStack(
+        app,
+        "app",
+        env=env,
+        deploy_role=registry.deploy_role,
+        domain_name="example.com",
+    )
     return Template.from_stack(stack)
 
 
