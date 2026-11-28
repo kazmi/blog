@@ -16,18 +16,11 @@ func (app *application) healthcheckHandler(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-var forceUnready = true
-
 func (app *application) readyzHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 
-	err := app.db.Ping(ctx)
-	if forceUnready && err == nil {
-		app.serviceUnavailableResponse(w, r, err)
-		return
-	}
-	if err != nil {
+	if err := app.db.Ping(ctx); err != nil {
 		app.serviceUnavailableResponse(w, r, err)
 		return
 	}
