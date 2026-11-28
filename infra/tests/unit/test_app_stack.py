@@ -1,5 +1,6 @@
 import aws_cdk as core
 import pytest
+import yaml
 from aws_cdk.assertions import Match, Template
 
 from stacks.app_stack import AppStack
@@ -367,6 +368,14 @@ def api_container(template):
     raise AssertionError("no api container found")
 
 
+def collector_container(template):
+    for task in template.find_resources("AWS::ECS::TaskDefinition").values():
+        for container in task["Properties"]["ContainerDefinitions"]:
+            if container["Name"] == "collector":
+                return container
+    raise AssertionError("no collector container found")
+
+
 def test_api_container_receives_secrets_through_ecs_secrets(template):
     names = {s["Name"] for s in api_container(template)["Secrets"]}
     assert names == {
@@ -384,6 +393,62 @@ def test_api_container_environment_holds_no_secrets(template):
     secret_names = {s["Name"] for s in container["Secrets"]}
     env_names = {e["Name"] for e in container.get("Environment", [])}
     assert not (env_names & secret_names)
+
+
+def test_api_sends_traces_to_the_collector(template):
+    env = {e["Name"]: e["Value"] for e in api_container(template)["Environment"]}
+    assert (
+        env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] == "http://127.0.0.1:4318/v1/traces"
+    )
+    # Traces only: the base endpoint would also switch on metrics export.
+    assert "OTEL_EXPORTER_OTLP_ENDPOINT" not in env
+
+
+def test_collector_exports_traces_to_xray(template):
+    env = {e["Name"]: e["Value"] for e in collector_container(template)["Environment"]}
+    config = yaml.safe_load(env["AOT_CONFIG_CONTENT"])
+    assert config["service"]["pipelines"]["traces"] == {
+        "receivers": ["otlp"],
+        "exporters": ["awsxray"],
+    }
+    assert (
+        config["receivers"]["otlp"]["protocols"]["http"]["endpoint"] == "127.0.0.1:4318"
+    )
+
+
+def test_collector_failure_does_not_stop_the_api(template):
+    assert collector_container(template)["Essential"] is False
+
+
+def test_api_starts_after_the_collector(template):
+    assert api_container(template)["DependsOn"] == [
+        {"Condition": "START", "ContainerName": "collector"}
+    ]
+
+
+def test_task_role_can_send_traces_to_xray(template):
+    template.has_resource_properties(
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "Action": Match.array_with(
+                                    [
+                                        "xray:PutTraceSegments",
+                                        "xray:PutTelemetryRecords",
+                                    ]
+                                ),
+                                "Effect": "Allow",
+                            }
+                        )
+                    ]
+                )
+            }
+        },
+    )
 
 
 def test_secrets_are_readable_only_by_name(template):

@@ -14,6 +14,22 @@ from aws_cdk import aws_route53_targets as targets
 from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
+# Traces-only config for the ADOT collector sidecar: OTLP in, X-Ray out.
+COLLECTOR_CONFIG = """\
+receivers:
+    otlp:
+        protocols:
+            http:
+                endpoint: 127.0.0.1:4318
+exporters:
+    awsxray:
+service:
+    pipelines:
+        traces:
+            receivers: [otlp]
+            exporters: [awsxray]
+"""
+
 
 class AppStack(Stack):
     def __init__(
@@ -202,14 +218,18 @@ class AppStack(Stack):
             ),
         )
 
-        self.api_task.add_container(
+        api_container = self.api_task.add_container(
             "api",
             image=ecs.ContainerImage.from_registry(
                 "public.ecr.aws/docker/library/busybox"
             ),
             port_mappings=[ecs.PortMapping(container_port=4000)],
             # APP_ENV is overridden to "production" by the deploy workflow.
-            environment={"PORT": "4000", "APP_ENV": "development"},
+            environment={
+                "PORT": "4000",
+                "APP_ENV": "development",
+                "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://127.0.0.1:4318/v1/traces",
+            },
             secrets={
                 **{
                     env_name: ecs.Secret.from_secrets_manager(self.db.secret, field)
@@ -220,6 +240,40 @@ class AppStack(Stack):
             logging=ecs.LogDrivers.aws_logs(
                 stream_prefix="api", log_group=api_log_group
             ),
+        )
+
+        collector = self.api_task.add_container(
+            "collector",
+            image=ecs.ContainerImage.from_registry(
+                "public.ecr.aws/aws-observability/aws-otel-collector:v0.51.0"
+            ),
+            essential=False,
+            environment={
+                "AOT_CONFIG_CONTENT": COLLECTOR_CONFIG,
+                "AWS_REGION": self.region,
+            },
+            logging=ecs.LogDrivers.aws_logs(
+                stream_prefix="collector", log_group=api_log_group
+            ),
+        )
+        api_container.add_container_dependencies(
+            ecs.ContainerDependency(
+                container=collector,
+                condition=ecs.ContainerDependencyCondition.START,
+            )
+        )
+
+        self.api_task.add_to_task_role_policy(
+            iam.PolicyStatement(
+                actions=[
+                    "xray:PutTraceSegments",
+                    "xray:PutTelemetryRecords",
+                    "xray:GetSamplingRules",
+                    "xray:GetSamplingTargets",
+                    "xray:GetSamplingStatisticSummaries",
+                ],
+                resources=["*"],
+            )
         )
 
         api_repo.grant_pull(self.api_task.obtain_execution_role())
