@@ -17,7 +17,7 @@ func TestNewMeterProviderWithoutEndpoint(t *testing.T) {
 
 func TestNewTracerProviderWithoutEndpoint(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
 
 	tp, err := NewTraceProvider(t.Context())
 	if err != nil {
