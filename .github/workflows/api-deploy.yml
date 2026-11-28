@@ -119,7 +119,7 @@ jobs:
         with:
           task-definition-family: ${{ needs.migrate.outputs.api-family }}
           container-name: api
-          image: ${{ needs.build.outputs.image }}
+          image: ${{ needs.build.outputs.image }}-broken
           environment-variables: |
             APP_ENV=production
 
