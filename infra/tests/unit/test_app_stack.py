@@ -404,6 +404,11 @@ def test_api_sends_traces_to_the_collector(template):
     assert "OTEL_EXPORTER_OTLP_ENDPOINT" not in env
 
 
+def test_api_trusts_the_load_balancer_forwarded_ip(template):
+    env = {e["Name"]: e["Value"] for e in api_container(template)["Environment"]}
+    assert env["TRUST_PROXY"] == "true"
+
+
 def test_collector_exports_traces_to_xray(template):
     env = {e["Name"]: e["Value"] for e in collector_container(template)["Environment"]}
     config = yaml.safe_load(env["AOT_CONFIG_CONTENT"])
