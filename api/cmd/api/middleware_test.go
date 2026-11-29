@@ -250,6 +250,72 @@ func TestRateLimit(t *testing.T) {
 	}
 }
 
+func TestClientIP(t *testing.T) {
+	tests := []struct {
+		name       string
+		trustProxy bool
+		xff        string
+		want       string
+	}{
+		{"without a proxy it uses the remote address", false, "", "10.0.0.1"},
+		{"without a proxy it ignores the header", false, "203.0.113.9", "10.0.0.1"},
+		{"behind a proxy it uses the forwarded address", true, "203.0.113.9", "203.0.113.9"},
+		{"behind a proxy it uses the last entry", true, "6.6.6.6, 203.0.113.9", "203.0.113.9"},
+		{"behind a proxy without the header it falls back", true, "", "10.0.0.1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			app := newTestApp()
+			app.config.trustProxy = tt.trustProxy
+
+			req := httptest.NewRequest(http.MethodGet, "/x", nil)
+			req.RemoteAddr = "10.0.0.1:5555"
+			if tt.xff != "" {
+				req.Header.Set("X-Forwarded-For", tt.xff)
+			}
+
+			got, err := app.clientIP(req)
+			if err != nil {
+				t.Fatalf("clientIP: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("clientIP = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+}
+
+func TestRateLimitBehindProxy(t *testing.T) {
+	app := newTestApp()
+	app.config.limiter = limiterConfig{rps: 1, burst: 1, enabled: true}
+	app.config.trustProxy = true
+	h := app.rateLimit(http.HandlerFunc(writeBody))
+
+	send := func(forwardedFor string) int {
+		req := httptest.NewRequest(http.MethodGet, "/x", nil)
+		req.RemoteAddr = "10.0.0.1:1234" // the load balancer
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		return res.Code
+	}
+
+	if got := send("203.0.113.5"); got != http.StatusOK {
+		t.Errorf("first request: status = %d, want 200", got)
+	}
+	if got := send("203.0.113.5"); got != http.StatusTooManyRequests {
+		t.Errorf("same caller again: status = %d, want 429", got)
+	}
+	if got := send("198.51.100.7"); got != http.StatusOK {
+		t.Errorf("different caller, same load balancer: status = %d, want 200", got)
+	}
+	// A client-supplied first entry must not buy a fresh bucket.
+	if got := send("1.2.3.4, 203.0.113.5"); got != http.StatusTooManyRequests {
+		t.Errorf("spoofed first entry: status = %d, want 429", got)
+	}
+}
+
 func TestRecoverPanic(t *testing.T) {
 	app := newTestApp()
 
