@@ -10,11 +10,12 @@ import (
 )
 
 type config struct {
-	port    int
-	env     string
-	db      dbConfig
-	jwt     jwtConfig
-	limiter limiterConfig
+	port       int
+	env        string
+	db         dbConfig
+	jwt        jwtConfig
+	limiter    limiterConfig
+	trustProxy bool
 }
 
 type dbConfig struct {
@@ -56,7 +57,7 @@ func loadConfig() (config, error) {
 	if v := os.Getenv("LIMITER_ENABLED"); v != "" {
 		e, err := strconv.ParseBool(v)
 		if err != nil {
-			return config{}, fmt.Errorf("invalid LIMITER_ENALBED %q: must be true or false", v)
+			return config{}, fmt.Errorf("invalid LIMITER_ENABLED %q: must be true or false", v)
 		}
 		cfg.limiter.enabled = e
 	}
@@ -73,6 +74,13 @@ func loadConfig() (config, error) {
 			return config{}, fmt.Errorf("invalid LIMITER_BURST %q: must be a positive number", v)
 		}
 		cfg.limiter.burst = b
+	}
+	if v := os.Getenv("TRUST_PROXY"); v != "" {
+		t, err := strconv.ParseBool(v)
+		if err != nil {
+			return config{}, fmt.Errorf("invalid TRUST_PROXY %q: must be true or false", v)
+		}
+		cfg.trustProxy = t
 	}
 
 	return cfg, nil

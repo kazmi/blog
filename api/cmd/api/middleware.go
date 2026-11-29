@@ -139,6 +139,22 @@ func (app *application) authenticate(next http.Handler) http.Handler {
 	})
 }
 
+// clientIP returns the caller's address. Behind a trusted proxy (the ALB),
+// RemoteAddr is the proxy, so use the last X-Forwarded-For entry: the proxy
+// appends the address it saw, while earlier entries are client-supplied.
+func (app *application) clientIP(r *http.Request) (string, error) {
+	if app.config.trustProxy {
+		forwarded := r.Header.Get("X-Forwarded-For")
+		if forwarded != "" {
+			ips := strings.Split(forwarded, ",")
+			return strings.TrimSpace(ips[len(ips)-1]), nil
+		}
+	}
+
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	return ip, err
+}
+
 func (app *application) rateLimit(next http.Handler) http.Handler {
 
 	if !app.config.limiter.enabled {
@@ -176,7 +192,7 @@ func (app *application) rateLimit(next http.Handler) http.Handler {
 			return
 		}
 
-		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		ip, err := app.clientIP(r)
 		if err != nil {
 			app.serverErrorResponse(w, r, err)
 			return
