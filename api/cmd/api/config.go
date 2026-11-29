@@ -78,7 +78,7 @@ func loadConfig() (config, error) {
 	if v := os.Getenv("TRUST_PROXY"); v != "" {
 		t, err := strconv.ParseBool(v)
 		if err != nil {
-			return config{}, fmt.Errorf("invalid TRUST_KEY %q: must be true or false", v)
+			return config{}, fmt.Errorf("invalid TRUST_PROXY %q: must be true or false", v)
 		}
 		cfg.trustProxy = t
 	}
