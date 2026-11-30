@@ -40,6 +40,8 @@ jobs:
 
       - name: Test with coverage
         shell: bash
+        env:
+          NO_COLOR: "1"
         run: |
           npm run test:coverage | tee coverage.txt
           {
