@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { getMe } from '../api/getMe'
+import { getMe } from '@/api/getMe'
 
 export const Route = createFileRoute('/')({
   component: RouteComponent,
