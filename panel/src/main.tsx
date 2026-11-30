@@ -5,7 +5,15 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { routeTree } from './routeTree.gen.ts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-const router = createRouter({ routeTree })
+const router = createRouter({
+  routeTree,
+  defaultPendingComponent: () => <p className="p-8">Loading...</p>,
+  defaultErrorComponent: ({ error }) => (
+    <p className="p-8">
+      {error instanceof Error ? error.message : 'Something went wrong'}
+    </p>
+  ),
+})
 
 declare module '@tanstack/react-router' {
   interface Register {
