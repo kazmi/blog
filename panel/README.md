@@ -4,7 +4,7 @@ Admin site for the blog, written in React and TypeScript.
 
 ## Requirements
 
-- Node.js 26
+- Node.js 26 (see `.nvmrc`)
 - The [API](../api/README.md) running on `localhost:4000`, for anything that calls it
 
 ## Commands
