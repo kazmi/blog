@@ -17,4 +17,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    proxy: {
+      '/v1': 'http://localhost:4000',
+    },
+  },
 })
