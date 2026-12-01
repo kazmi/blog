@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fetchMocker } from '@/test/fetchMocker'
 import { api, ApiError } from '@/lib/api'
-import { setToken } from '@/lib/auth'
+import { setToken } from '@/lib/token'
 
 fetchMocker.enableMocks()
 

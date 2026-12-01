@@ -13,13 +13,18 @@ import {
   FieldError,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useAuth } from '@/context/useAuth'
+import { getToken } from '@/lib/token'
 import { loginSchema } from '@/schemas/login'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useActionState } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { postLogin } from '@/api/postLogin'
 
 export const Route = createFileRoute('/login')({
+  beforeLoad: () => {
+    if (getToken()) {
+      throw redirect({ to: '/' })
+    }
+  },
   component: RouteComponent,
 })
 
@@ -29,7 +34,8 @@ type State = { errors: Errors; email: string }
 const initialState: State = { errors: {}, email: '' }
 
 function RouteComponent() {
-  const mutation = useMutation({ mutationFn: postLogin })
+  const { signIn } = useAuth()
+  const navigate = useNavigate()
   const [state, formAction, isPending] = useActionState(login, initialState)
 
   async function login(_previous: State, formData: FormData): Promise<State> {
@@ -47,7 +53,8 @@ function RouteComponent() {
     }
 
     try {
-      await mutation.mutateAsync(result.data)
+      await signIn(result.data)
+      await navigate({ to: '/' })
       return { errors: {}, email }
     } catch (error) {
       const message =
