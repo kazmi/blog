@@ -50,5 +50,9 @@ export async function api<T>(
     throw new ApiError(response.status, parsed.success ? parsed.data : null)
   }
 
+  if (response.status === 204) {
+    return undefined as T
+  }
+
   return response.json()
 }

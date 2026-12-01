@@ -17,7 +17,7 @@ function RouteComponent() {
   const navigate = useNavigate()
 
   async function handleSignOut() {
-    signOut()
+    await signOut()
     await navigate({ to: '/login' })
   }
 

@@ -5,7 +5,7 @@ import { createContext } from 'react'
 export type AuthContextValue = {
   user: Me | null
   signIn: (credentials: LoginRequest) => Promise<void>
-  signOut: () => void
+  signOut: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

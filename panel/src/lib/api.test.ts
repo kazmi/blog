@@ -87,4 +87,12 @@ describe('api', () => {
     const headers = fetchMocker.mock.calls[0][1]?.headers as Headers
     expect(headers.get('Authorization')).toBeNull()
   })
+
+  it('returns nothing for an empty 204 response', async () => {
+    fetchMocker.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    await expect(
+      api('/v1/auth/logout', { method: 'POST' }),
+    ).resolves.toBeUndefined()
+  })
 })

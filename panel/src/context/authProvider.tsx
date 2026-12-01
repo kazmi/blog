@@ -1,5 +1,6 @@
 import { getMe, type Me } from '@/api/getMe'
 import { postLogin } from '@/api/postLogin'
+import { postLogout } from '@/api/postLogout'
 import { AuthContext } from '@/context/authContext'
 import { clearToken, setToken } from '@/lib/token'
 import type { LoginRequest } from '@/schemas/login'
@@ -14,9 +15,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await getMe())
   }
 
-  function signOut() {
-    clearToken()
-    setUser(null)
+  async function signOut() {
+    try {
+      await postLogout()
+    } catch {
+      clearToken()
+      setUser(null)
+    }
   }
 
   return <AuthContext value={{ user, signIn, signOut }}>{children}</AuthContext>
