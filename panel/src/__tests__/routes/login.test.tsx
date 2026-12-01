@@ -7,6 +7,8 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import { routeTree } from '@/routeTree.gen'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fetchMocker } from '@/test/fetchMocker'
 
 function renderLogin() {
   const router = createRouter({
@@ -14,7 +16,13 @@ function renderLogin() {
     history: createMemoryHistory({ initialEntries: ['/login'] }),
   })
 
-  render(<RouterProvider router={router} />)
+  const queryClient = new QueryClient()
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
 }
 
 describe('login', () => {
@@ -42,6 +50,9 @@ describe('login', () => {
   })
 
   it('shows no errors for a valid email and password', async () => {
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ token: 'abc', expires_in: 900 }),
+    )
     const user = userEvent.setup()
     renderLogin()
 
@@ -52,5 +63,22 @@ describe('login', () => {
     expect(screen.queryByText('Enter your email')).not.toBeInTheDocument()
     expect(screen.queryByText('Enter a valid email')).not.toBeInTheDocument()
     expect(screen.queryByText('Enter your password')).not.toBeInTheDocument()
+  })
+
+  it('shows the API message when the credentials are wrong', async () => {
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ detail: 'Invalid email or password' }),
+      { status: 401 },
+    )
+    const user = userEvent.setup()
+    renderLogin()
+
+    await user.type(await screen.findByLabelText('Email'), 'sam@example.com')
+    await user.type(screen.getByLabelText('Password'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(
+      await screen.findByText('Invalid email or password'),
+    ).toBeInTheDocument()
   })
 })

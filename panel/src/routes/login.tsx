@@ -16,35 +16,46 @@ import { Input } from '@/components/ui/input'
 import { loginSchema } from '@/schemas/login'
 import { createFileRoute } from '@tanstack/react-router'
 import { useActionState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { postLogin } from '@/api/postLogin'
 
 export const Route = createFileRoute('/login')({
   component: RouteComponent,
 })
 
-type Errors = { email?: string; password?: string }
+type Errors = { email?: string; password?: string; form?: string }
 type State = { errors: Errors; email: string }
 
 const initialState: State = { errors: {}, email: '' }
 
-function login(_previous: State, formData: FormData): State {
-  const email = String(formData.get('email') ?? '')
-  const result = loginSchema.safeParse(Object.fromEntries(formData))
-  if (!result.success) {
-    const errors: Errors = {}
-    for (const issue of result.error.issues) {
-      const field = issue.path[0]
-      if (field === 'email' || field === 'password') {
-        errors[field] ??= issue.message
+function RouteComponent() {
+  const mutation = useMutation({ mutationFn: postLogin })
+  const [state, formAction, isPending] = useActionState(login, initialState)
+
+  async function login(_previous: State, formData: FormData): Promise<State> {
+    const email = String(formData.get('email') ?? '')
+    const result = loginSchema.safeParse(Object.fromEntries(formData))
+    if (!result.success) {
+      const errors: Errors = {}
+      for (const issue of result.error.issues) {
+        const field = issue.path[0]
+        if (field === 'email' || field === 'password') {
+          errors[field] ??= issue.message
+        }
       }
+      return { errors, email }
     }
-    return { errors, email }
+
+    try {
+      await mutation.mutateAsync(result.data)
+      return { errors: {}, email }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Something went wrong'
+      return { errors: { form: message }, email }
+    }
   }
 
-  return { errors: {}, email }
-}
-
-function RouteComponent() {
-  const [state, formAction, isPending] = useActionState(login, initialState)
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
@@ -78,6 +89,7 @@ function RouteComponent() {
                 />
                 <FieldError>{state.errors.password}</FieldError>
               </Field>
+              <FieldError>{state.errors.form}</FieldError>
               <Button type="submit" isDisabled={isPending} className="w-full">
                 Sign in
               </Button>
