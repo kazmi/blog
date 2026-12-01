@@ -26,6 +26,7 @@ describe('dashboard', () => {
         created_at: '2026-01-01T00:00:00Z',
       }),
     )
+    fetchMocker.mockResolvedValueOnce(new Response(null, { status: 204 }))
     const user = userEvent.setup()
     renderApp('/login')
 

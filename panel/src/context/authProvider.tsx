@@ -12,13 +12,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signIn(credentials: LoginRequest) {
     const { token } = await postLogin(credentials)
     setToken(token)
-    setUser(await getMe())
+    try {
+      setUser(await getMe())
+    } catch (error) {
+      clearToken()
+      throw error
+    }
   }
 
   async function signOut() {
     try {
       await postLogout()
     } catch {
+      // The request failed, so the server may still hold the session.
+      // The browser still signs the user out.
+    } finally {
       clearToken()
       setUser(null)
     }
