@@ -1,10 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
 import { renderApp } from '@/test/renderApp'
+import userEvent from '@testing-library/user-event'
+import { fetchMocker } from '@/test/fetchMocker'
 
 describe('dashboard', () => {
   it('sends a signed-out visitor to the login page', async () => {
     renderApp('/')
+
+    expect(
+      await screen.findByRole('button', { name: 'Sign in' }),
+    ).toBeInTheDocument()
+  })
+
+  it('signs out and returns to the login page', async () => {
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ token: 'abc', expires_in: 900 }),
+    )
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({
+        id: '1',
+        display_name: 'Sam',
+        email: 'sam@example.com',
+        created_at: '2026-01-01T00:00:00Z',
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await user.type(await screen.findByLabelText('Email'), 'sam@example.com')
+    await user.type(screen.getByLabelText('Password'), 'secret')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
 
     expect(
       await screen.findByRole('button', { name: 'Sign in' }),

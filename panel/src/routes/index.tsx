@@ -1,6 +1,7 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '@/context/useAuth'
 import { getToken } from '@/lib/token'
+import { Button } from '@/components/ui/button'
 
 export const Route = createFileRoute('/')({
   beforeLoad: () => {
@@ -12,12 +13,19 @@ export const Route = createFileRoute('/')({
 })
 
 function RouteComponent() {
-  const { user } = useAuth()
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+
+  async function handleSignOut() {
+    signOut()
+    await navigate({ to: '/login' })
+  }
 
   return (
     <main className="p-8">
       <h1 className="text-3xl font-bold">Admin Panel</h1>
       <p>Signed in as {user?.display_name}</p>
+      <Button onPress={handleSignOut}>Sign out</Button>
     </main>
   )
 }
