@@ -82,8 +82,11 @@ function RouteComponent() {
                   autoComplete="email"
                   defaultValue={state.email}
                   aria-invalid={!!state.errors.email}
+                  aria-describedby={
+                    state.errors.email ? 'email-error' : undefined
+                  }
                 />
-                <FieldError>{state.errors.email}</FieldError>
+                <FieldError id="email-error">{state.errors.email}</FieldError>
               </Field>
               <Field data-invalid={!!state.errors.password}>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -93,8 +96,13 @@ function RouteComponent() {
                   type="password"
                   autoComplete="current-password"
                   aria-invalid={!!state.errors.password}
+                  aria-describedby={
+                    state.errors.password ? 'password-error' : undefined
+                  }
                 />
-                <FieldError>{state.errors.password}</FieldError>
+                <FieldError id="password-error">
+                  {state.errors.password}
+                </FieldError>
               </Field>
               <FieldError>{state.errors.form}</FieldError>
               <Button type="submit" isDisabled={isPending} className="w-full">
