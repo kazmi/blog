@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fetchMocker } from '@/test/fetchMocker'
 import { api, ApiError } from '@/lib/api'
+import { setToken } from '@/lib/auth'
 
 fetchMocker.enableMocks()
 
@@ -66,5 +67,24 @@ describe('api', () => {
       problem: null,
       message: 'Request failed (502)',
     })
+  })
+
+  it('sends the access token when there is one', async () => {
+    fetchMocker.mockResponse(JSON.stringify({}))
+    setToken('abc')
+
+    await api('/v1/me')
+
+    const headers = fetchMocker.mock.calls[0][1]?.headers as Headers
+    expect(headers.get('Authorization')).toBe('Bearer abc')
+  })
+
+  it('sends no Authorization header without a token', async () => {
+    fetchMocker.mockResponse(JSON.stringify({}))
+
+    await api('/v1/me')
+
+    const headers = fetchMocker.mock.calls[0][1]?.headers as Headers
+    expect(headers.get('Authorization')).toBeNull()
   })
 })

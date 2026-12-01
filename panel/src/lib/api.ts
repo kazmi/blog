@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { getToken } from '@/lib/auth'
 
 const baseUrl = import.meta.env.VITE_API_URL ?? ''
 
@@ -33,6 +34,10 @@ export async function api<T>(
 ): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body) {
+    const token = getToken()
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
     headers.set('Content-Type', 'application/json')
   }
 
