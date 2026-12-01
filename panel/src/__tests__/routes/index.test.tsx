@@ -35,7 +35,12 @@ describe('dashboard', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     fetchMocker.mockResponseOnce(
-      JSON.stringify({ detail: 'You must be authenticated' }),
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'You must be authenticated',
+      }),
       { status: 401 },
     )
 

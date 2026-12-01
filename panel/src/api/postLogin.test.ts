@@ -24,7 +24,12 @@ describe('postLogin', () => {
 
   it('throws the API message when the credentials are wrong', async () => {
     fetchMocker.mockResponseOnce(
-      JSON.stringify({ detail: 'Invalid email or password' }),
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Invalid email or password',
+      }),
       { status: 401 },
     )
 

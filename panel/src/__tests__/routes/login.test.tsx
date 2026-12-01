@@ -53,6 +53,7 @@ describe('login', () => {
     fetchMocker.mockResponseOnce(
       JSON.stringify({ token: 'abc', expires_in: 900 }),
     )
+
     const user = userEvent.setup()
     renderLogin()
 
@@ -67,7 +68,12 @@ describe('login', () => {
 
   it('shows the API message when the credentials are wrong', async () => {
     fetchMocker.mockResponseOnce(
-      JSON.stringify({ detail: 'Invalid email or password' }),
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Invalid email or password',
+      }),
       { status: 401 },
     )
     const user = userEvent.setup()

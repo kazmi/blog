@@ -1,4 +1,31 @@
+import { z } from 'zod'
+
 const baseUrl = import.meta.env.VITE_API_URL ?? ''
+
+const problemSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number(),
+  detail: z.string().optional(),
+  instance: z.string().optional(),
+  errors: z
+    .array(z.object({ pointer: z.string(), detail: z.string() }))
+    .optional(),
+})
+
+export type Problem = z.infer<typeof problemSchema>
+
+export class ApiError extends Error {
+  status: number
+  problem: Problem | null
+
+  constructor(status: number, problem: Problem | null) {
+    super(problem?.detail ?? problem?.title ?? `Request failed (${status})`)
+    this.name = 'ApiError'
+    this.status = status
+    this.problem = problem
+  }
+}
 
 export async function api<T>(
   path: string,
@@ -12,14 +39,9 @@ export async function api<T>(
   const response = await fetch(baseUrl + path, { ...options, headers })
 
   if (!response.ok) {
-    let message = `Request failed (${response.status})`
-    try {
-      const problem = await response.json()
-      message = problem.detail ?? message
-    } catch {
-      // the body wasn't JSON, so keep the default message
-    }
-    throw new Error(message)
+    const body = await response.json().catch(() => null)
+    const parsed = problemSchema.safeParse(body)
+    throw new ApiError(response.status, parsed.success ? parsed.data : null)
   }
 
   return response.json()
