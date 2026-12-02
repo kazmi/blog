@@ -61,7 +61,7 @@ paths:
   /v1/me:
     get:
       summary: Get the logged-in user
-      operationId: "Me"
+      operationId: "getMe"
       tags: [Auth]
       security: [{ bearerAuth: [] }]
       responses:
@@ -78,9 +78,9 @@ paths:
   /v1/auth/logout:
     post:
       summary: Logout the user and revoke the refresh token
-      operationId: "Logout"
+      operationId: "logout"
       tags: [Auth]
-      security: [{ bearerAuth: [] }]
+      security: []
       parameters:
         - in: cookie
           name: refresh_cookie

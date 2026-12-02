@@ -29,7 +29,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get the logged-in user */
-        get: operations["Me"];
+        get: operations["getMe"];
         put?: never;
         post?: never;
         delete?: never;
@@ -48,7 +48,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Logout the user and revoke the refresh token */
-        post: operations["Logout"];
+        post: operations["logout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -261,7 +261,7 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
-    Me: {
+    getMe: {
         parameters: {
             query?: never;
             header?: never;
@@ -284,7 +284,7 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
-    Logout: {
+    logout: {
         parameters: {
             query?: never;
             header?: never;
