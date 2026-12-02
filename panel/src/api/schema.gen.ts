@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the logged-in user */
+        get: operations["Me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -31,7 +48,7 @@ export interface components {
             title: string;
             status: number;
             detail?: string;
-            /** @example /v1/auth/login */
+            /** @description The request path the error came from */
             instance?: string;
         };
         ValidationError: {
@@ -66,6 +83,26 @@ export interface components {
              * @example 900
              */
             expires_in: number;
+        };
+        MeResponse: {
+            /**
+             * Format: uuid
+             * @description User ID, a version 7 UUID
+             * @example 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+             */
+            id: string;
+            /** @example Administrator */
+            display_name: string;
+            /**
+             * Format: email
+             * @example admin@domain.tld
+             */
+            email: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-02T09:30:00Z
+             */
+            created_at: string;
         };
     };
     responses: {
@@ -147,6 +184,25 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The access token is missing, invalid or expired */
+        Unauthorized: {
+            headers: {
+                /** @description Always `Bearer` */
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Unauthorized",
+                 *       "status": 401,
+                 *       "detail": "Invalid or expired authentication token"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
@@ -184,6 +240,29 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["InvalidCredentials"];
             422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    Me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logged-in user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };

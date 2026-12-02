@@ -35,7 +35,7 @@ describe('login', () => {
     )
     fetchMocker.mockResponseOnce(
       JSON.stringify({
-        id: '1',
+        id: '0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f',
         display_name: 'Sam',
         email: 'sam@example.com',
         created_at: '2026-01-01T00:00:00Z',
