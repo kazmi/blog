@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "panel/**"
+      - "api/openapi.yml"
       - ".github/workflows/panel-ci.yml"
   workflow_dispatch:
 
@@ -31,6 +32,11 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Check API types
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.gen.ts
 
       - name: Format
         run: npm run format:check

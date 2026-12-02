@@ -38,6 +38,7 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/routeTree.gen.ts',
+        'src/api/schema.gen.ts',
         'src/**/*.test.{ts,tsx}',
         'src/test/**',
         'src/main.tsx',

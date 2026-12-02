@@ -1,8 +1,11 @@
 import { z } from 'zod'
-import type { LoginRequest } from '@/schemas/login'
+import type { components } from '@/api/schema.gen'
 import { api } from '@/lib/api'
 
-const loginResponseSchema = z.object({
+type LoginRequest = components['schemas']['LoginRequest']
+type TokenResponse = components['schemas']['TokenResponse']
+
+const loginResponseSchema: z.ZodType<TokenResponse> = z.object({
   token: z.string(),
   expires_in: z.number(),
 })

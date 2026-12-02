@@ -58,6 +58,12 @@ curl -i localhost:4000/readyz
 
 `/healthz` never touches the database, so a database outage doesn't make the API look dead. `/readyz` pings the database with a 2-second timeout.
 
+## API documentation
+
+[`openapi.yml`](openapi.yml) is the API's contract, written in OpenAPI 3.0. It describes each endpoint's request, responses and errors. The panel generates its TypeScript types from it (see the [panel README](../panel/README.md#api-types)).
+
+Edit `openapi.yml` when an endpoint, a field or an error changes. Then run `npm run gen:api` in `panel/` to update the panel's types.
+
 ## Authentication
 
 Login returns a short-lived access token (15 minutes) in the JSON body and sets a refresh token (7 days) in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/v1/auth`. The cookie is `Secure` when `APP_ENV` is `production`. Send the access token as `Authorization: Bearer <token>`.
@@ -383,6 +389,7 @@ api/
 │   └── testdb/                    # throwaway Postgres databases for tests
 ├── migrations/                    # SQL migration files (up/down pairs), embedded by migrations.go
 ├── remote/                        # production server config and setup scripts (empty for now)
+├── openapi.yml                    # OpenAPI spec: the API's contract and the source of its docs
 ├── go.mod                         # module: github.com/kazmi/blog/api
 ├── go.sum
 ├── Makefile                       # build, run, test, lint and migration commands
