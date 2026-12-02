@@ -1,0 +1,52 @@
+import { useAuth } from '@/context/useAuth'
+import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { ListIcon } from '@phosphor-icons/react'
+
+type TopBarProps = {
+  isMenuOpen: boolean
+  onMenuPress: () => void
+}
+
+export function TopBar({ isMenuOpen, onMenuPress }: TopBarProps) {
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const [isSigningOut, setIsSigningOut] = useState(false)
+
+  async function handleSignOut() {
+    setIsSigningOut(true)
+    await signOut()
+    await navigate({ to: '/login' })
+  }
+
+  return (
+    <header className="flex h-12 items-center justify-between bg-topbar px-4 text-topbar-foreground">
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="md:hidden"
+          aria-label="Menu"
+          aria-expanded={isMenuOpen}
+          aria-controls="sidebar"
+          onPress={onMenuPress}
+        >
+          <ListIcon />
+        </Button>
+        <span className="font-heading text-sm font-bold">Blog admin</span>
+      </div>
+      <div className="flex items-center gap-3 text-sm">
+        <span>{user?.display_name}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          onPress={handleSignOut}
+          isDisabled={isSigningOut}
+        >
+          Sign out
+        </Button>
+      </div>
+    </header>
+  )
+}
