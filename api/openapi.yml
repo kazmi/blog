@@ -1,0 +1,180 @@
+openapi: 3.0.3
+
+servers:
+- url: https://api.mydemo.blog
+  description: Production
+- url: http://127.0.0.1:4000
+  description: Local Development
+
+info:
+  description: >- 
+    API for the blog's admin panel.
+    Errors use RFC 9457 problem details.
+  title: Blog API
+  version: 0.0.0
+  license:
+    name: MIT
+    url: https://github.com/kazmi/blog/blob/main/LICENSE
+
+tags:
+  - name: Auth
+    description: Sign in, sign out and refresh token
+
+paths:
+  /v1/auth/login:
+    post:
+      summary: Sign in with email and password
+      security: []
+      operationId: "login"
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Cache-Control:
+              description: Always `no-store`, so the token isn't cached
+              schema:
+                type: string
+                example: no-store
+            Set-Cookie:
+              description: >-
+                The refresh token, in an HttpOnly cookie
+                (SameSite=Strict, Path=/v1/auth).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      description: Bearer token using a JWT
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, example: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, example: /v1/auth/login }
+
+    ValidationError:
+      type: object
+      required: [pointer, detail]
+      properties:
+        pointer: { type: string, example: '#/email' }
+        detail: { type: string, example: 'must be provided'}
+
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              items:
+                $ref: '#/components/schemas/ValidationError'
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 1
+          example: s3cretPass!
+
+    TokenResponse:
+      type: object
+      required: [token, expires_in]
+      properties:
+        token:
+          type: string
+          description: JWT access token
+          example: <access token>
+        expires_in:
+          type: integer
+          description: Number of seconds until token expires
+          example: 900
+
+  responses:
+    BadRequest:
+      description: The request body is malformed, or has an unknown field
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            detail: body contains badly-formed JSON
+
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Rate limit exceeded
+
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            detail: The server encountered a problem and could not process your request
+
+    ValidationProblem:
+      description: Validation failed. `errors` lists each invalid field.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblem'
+
+    InvalidCredentials:
+      description: Wrong email or password
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            detail: Invalid email or password
+            instance: /v1/auth/login
