@@ -45,6 +45,9 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
 
+      - name: Lint OpenAPI spec
+        run: npx --yes @redocly/cli@2.86.0 lint openapi.yml --format=github-actions
+
       - name: Build
         run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/api ./cmd/api
 
