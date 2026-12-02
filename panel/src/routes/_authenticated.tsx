@@ -1,7 +1,8 @@
-import { SideBar } from '@/components/sidebar'
+import { Sidebar } from '@/components/sidebar'
 import { TopBar } from '@/components/top-bar'
 import { getToken } from '@/lib/token'
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
+import { useState } from 'react'
 
 export const Route = createFileRoute('/_authenticated')({
   beforeLoad: () => {
@@ -13,11 +14,19 @@ export const Route = createFileRoute('/_authenticated')({
 })
 
 function AuthenticatedLayout() {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+
   return (
     <div className="flex min-h-screen flex-col">
-      <TopBar />
+      <TopBar
+        isMenuOpen={isSidebarOpen}
+        onMenuPress={() => setIsSidebarOpen((open) => !open)}
+      />
       <div className="flex flex-1">
-        <SideBar />
+        <Sidebar
+          isOpen={isSidebarOpen}
+          onNavigate={() => setIsSidebarOpen(false)}
+        />
         <main className="flex-1 p-6">
           <Outlet />
         </main>

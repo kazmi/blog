@@ -1,15 +1,30 @@
 import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
 
 const links = [{ to: '/', label: 'Dashboard' }]
 
-export function SideBar() {
+type SideBarProps = {
+  isOpen: boolean
+  onNavigate: () => void
+}
+
+export function Sidebar({ isOpen, onNavigate }: SideBarProps) {
   return (
-    <nav aria-label="Main" className="w-60 shrink-0 border-r bg-card p-2">
+    <nav
+      id="sidebar"
+      aria-label="Main"
+      className={cn(
+        'w-60 shrink-0 border-r bg-card p-2',
+        'fixed top-12 bottom-0 left-0 z-20 md:static',
+        isOpen ? 'block' : 'hidden md:block',
+      )}
+    >
       <ul>
         {links.map((link) => (
           <li key={link.to}>
             <Link
               to={link.to}
+              onClick={onNavigate}
               activeOptions={{ exact: true }}
               className="block px-3 py-2 text-sm hover:bg-muted data-[status=active]:bg-muted data-[status=active]:font-bold"
             >
