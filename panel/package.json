@@ -16,7 +16,13 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,css,html}\" index.html",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,html}\" index.html"
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,css,html}\" index.html",
+    "gen:api": "openapi-typescript ../api/openapi.yml -o src/api/schema.gen.ts"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",
@@ -60,6 +66,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.14.0",
     "happy-dom": "21.0.4",
+    "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",

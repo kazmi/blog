@@ -40,6 +40,9 @@ npm run test:ui
 
 # Run the tests with a coverage report (coverage/index.html)
 npm run test:coverage
+
+# Regenerate the API types from ../api/openapi.yml
+npm run gen:api
 ```
 
 ## Stack
@@ -50,6 +53,7 @@ npm run test:coverage
 - [TanStack Query](https://tanstack.com/query) for server state
 - [shadcn/ui](https://ui.shadcn.com) components on [React Aria](https://react-aria.adobe.com), with the Lyra style
 - [Zod](https://zod.dev) for form validation
+- [openapi-typescript](https://openapi-ts.dev) for API types, generated from the API's OpenAPI spec
 - [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com) for tests
 
 ## Configuration
@@ -67,7 +71,7 @@ In development, the Vite dev server forwards `/v1` requests to `http://localhost
 | Path             | Contents                                                             |
 |------------------|----------------------------------------------------------------------|
 | `src/routes/`    | One file per page. The route tree is generated in `routeTree.gen.ts` |
-| `src/api/`       | One function per API endpoint, such as `postLogin`                   |
+| `src/api/`       | One function per API endpoint, such as `postLogin`, and the generated `schema.gen.ts` |
 | `src/components/ui/` | shadcn/ui components, copied in with `npx shadcn@latest add <name>` |
 | `src/context/`   | The auth context: provider, context object and the `useAuth` hook   |
 | `src/lib/`       | Shared code, such as the `fetch` wrapper in `api.ts` and the token   |
@@ -89,6 +93,20 @@ The signed-in user lives in the auth context (`src/context/`). Components read i
 Pages are guarded in `beforeLoad`: `/` redirects to `/login` when there is no token, and `/login` redirects to `/` when there is one.
 
 The token is not stored anywhere, so **a page reload signs the user out**. Restoring the session with the refresh cookie is not built yet.
+
+## API types
+
+The API's contract is [`api/openapi.yml`](../api/openapi.yml). `npm run gen:api` turns it into TypeScript types in `src/api/schema.gen.ts`, which is committed and must not be edited by hand. Import the types from it:
+
+```ts
+import type { components } from '@/api/schema.gen'
+
+type TokenResponse = components['schemas']['TokenResponse']
+```
+
+Run `npm run gen:api` after the spec changes. The types only check the code at compile time, so the Zod schemas still parse what the API actually sends. A Zod schema typed as `z.ZodType<TokenResponse>` fails to compile when the spec and the schema disagree.
+
+`openapi-typescript` declares a peer dependency on TypeScript 5, so `package.json` has an `overrides` entry that points it at the project's TypeScript.
 
 ## Errors
 
