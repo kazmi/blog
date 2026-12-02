@@ -14,15 +14,19 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/context/useAuth'
+import { safeRedirect } from '@/lib/safeRedirect'
 import { getToken } from '@/lib/token'
 import { loginSchema } from '@/schemas/login'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useActionState } from 'react'
 
 export const Route = createFileRoute('/login')({
-  beforeLoad: () => {
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+    redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+  }),
+  beforeLoad: ({ search }) => {
     if (getToken()) {
-      throw redirect({ to: '/' })
+      throw redirect({ to: safeRedirect(search.redirect) })
     }
   },
   component: RouteComponent,
@@ -36,6 +40,7 @@ const initialState: State = { errors: {}, email: '' }
 function RouteComponent() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
+  const { redirect: redirectTo } = Route.useSearch()
   const [state, formAction, isPending] = useActionState(login, initialState)
 
   async function login(_previous: State, formData: FormData): Promise<State> {
@@ -54,7 +59,7 @@ function RouteComponent() {
 
     try {
       await signIn(result.data)
-      await navigate({ to: '/' })
+      await navigate({ to: safeRedirect(redirectTo) })
       return { errors: {}, email }
     } catch (error) {
       const message =

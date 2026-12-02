@@ -7,7 +7,7 @@ import { useState } from 'react'
 export const Route = createFileRoute('/_authenticated')({
   beforeLoad: () => {
     if (!getToken()) {
-      throw redirect({ to: '/login' })
+      throw redirect({ to: '/login', search: { redirect: location.href } })
     }
   },
   component: AuthenticatedLayout,
