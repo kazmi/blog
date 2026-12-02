@@ -75,6 +75,32 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
+  /v1/auth/logout:
+    post:
+      summary: Logout the user and revoke the refresh token
+      operationId: "Logout"
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: cookie
+          name: refresh_cookie
+          required: false
+          description: The refresh token cookie that login set
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Signed out. The refresh cookie is cleared, even when none was sent
+          headers:
+            Set-Cookie:
+              description: >-
+                Expires the refresh token cookie
+                (HttpOnly, SameSite=Strict, Path=/v1/auth, Max-Age=-1).
+              schema:
+                type: string
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
 components:
   securitySchemes:
     bearerAuth:
