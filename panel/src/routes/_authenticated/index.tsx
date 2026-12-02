@@ -1,15 +1,9 @@
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '@/context/useAuth'
-import { getToken } from '@/lib/token'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
 
-export const Route = createFileRoute('/')({
-  beforeLoad: () => {
-    if (!getToken()) {
-      throw redirect({ to: '/login' })
-    }
-  },
+export const Route = createFileRoute('/_authenticated/')({
   component: RouteComponent,
 })
 
