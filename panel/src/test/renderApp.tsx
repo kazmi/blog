@@ -13,4 +13,6 @@ export function renderApp(path: string) {
       <RouterProvider router={router} />
     </AuthProvider>,
   )
+
+  return router
 }

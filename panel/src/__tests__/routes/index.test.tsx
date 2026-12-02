@@ -83,4 +83,12 @@ describe('dashboard', () => {
     await user.click(menu)
     expect(menu).toHaveAttribute('aria-expanded', 'true')
   })
+
+  it('remembers the requested page when sending a visitor to the login page', async () => {
+    const router = renderApp('/?tab=1')
+
+    await screen.findByRole('button', { name: 'Sign in' })
+
+    expect(router.state.location.search).toEqual({ redirect: '/?tab=1' })
+  })
 })
