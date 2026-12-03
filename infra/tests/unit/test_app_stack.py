@@ -409,6 +409,11 @@ def test_api_trusts_the_load_balancer_forwarded_ip(template):
     assert env["TRUST_PROXY"] == "true"
 
 
+def test_api_allows_the_panel_origin(template):
+    env = {e["Name"]: e["Value"] for e in api_container(template)["Environment"]}
+    assert env["CORS_ALLOWED_ORIGINS"] == "https://panel.example.com"
+
+
 def test_collector_exports_traces_to_xray(template):
     env = {e["Name"]: e["Value"] for e in collector_container(template)["Environment"]}
     config = yaml.safe_load(env["AOT_CONFIG_CONTENT"])
