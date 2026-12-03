@@ -1,0 +1,80 @@
+name: Panel Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "panel/**"
+      - ".github/actions/build-react/**"
+      - ".github/workflows/panel-deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: panel-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/panel-ci.yml
+
+  build:
+    needs: ci
+    if: ${{ vars.DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/build-react
+        with:
+          working-directory: panel
+          api-url: https://api.mydemo.blog
+          artifact-name: panel-dist
+  
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: Read the BlogApp stack outputs
+        id: stack
+        run: |
+          out() {
+            aws cloudformation describe-stacks --stack-name BlogApp \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          bucket=$(out PanelBucketName)
+          distribution=$(out PanelDistributionId)
+          {
+            echo "bucket=$bucket"
+            echo "distribution=$distribution"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: panel-dist
+          path: dist/
+
+      - name: Upload the files
+        run: |
+          aws s3 sync dist/assets "s3://${{ steps.stack.outputs.bucket }}/assets" \
+            --delete --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist "s3://${{ steps.stack.outputs.bucket }}" \
+            --delete --exclude "assets/*" --cache-control "no-cache"
+
+      - name: Invalidate the CDN cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ steps.stack.outputs.distribution }}" \
+            --paths "/*"

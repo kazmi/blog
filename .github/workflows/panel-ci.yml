@@ -6,6 +6,7 @@ on:
       - "panel/**"
       - "api/openapi.yml"
       - ".github/workflows/panel-ci.yml"
+  workflow_call:
   workflow_dispatch:
 
 concurrency:

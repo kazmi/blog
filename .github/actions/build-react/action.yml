@@ -1,0 +1,44 @@
+# .github/actions/build-react/action.yml
+
+name: Build React
+description: Install dependencies, build the React site and upload dist/ as an artifact.
+
+inputs:
+  working-directory:
+    description: Folder that holds package.json, such as `panel`
+    required: true
+  api-url:
+    description: Base URL of the API, baked into the build as VITE_API_URL
+    required: false
+    default: ""
+  artifact-name:
+    description: Name of the uploaded build artifact
+    required: false
+    default: dist
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: ${{ inputs.working-directory }}/.nvmrc
+        cache: 'npm'
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+    - name: Install
+      run: npm ci
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+
+    - name: Build
+      run: npm run build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        VITE_API_URL: ${{ inputs.api-url }}
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.working-directory }}/dist
+        retention-days: 7
