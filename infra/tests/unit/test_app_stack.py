@@ -577,6 +577,28 @@ def test_panel_distribution_serves_the_panel_domain(template):
     )
 
 
+@pytest.mark.parametrize("status", [403, 404])
+def test_panel_distribution_serves_index_html_for_missing_files(template, status):
+    template.has_resource_properties(
+        "AWS::CloudFront::Distribution",
+        {
+            "DistributionConfig": {
+                "CustomErrorResponses": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "ErrorCode": status,
+                                "ResponseCode": 200,
+                                "ResponsePagePath": "/index.html",
+                            }
+                        )
+                    ]
+                )
+            }
+        },
+    )
+
+
 def test_panel_record_points_at_the_distribution(template):
     template.has_resource_properties(
         "AWS::Route53::RecordSet", {"Name": "panel.example.com.", "Type": "A"}
