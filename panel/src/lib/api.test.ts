@@ -95,4 +95,12 @@ describe('api', () => {
       api('/v1/auth/logout', { method: 'POST' }),
     ).resolves.toBeUndefined()
   })
+
+  it('sends cookies with every request', async () => {
+    fetchMocker.mockResponse(JSON.stringify({}))
+
+    await api('/v1/me')
+
+    expect(fetchMocker.mock.calls[0][1]?.credentials).toBe('include')
+  })
 })

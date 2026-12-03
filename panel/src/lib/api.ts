@@ -42,7 +42,11 @@ export async function api<T>(
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(baseUrl + path, { ...options, headers })
+  const response = await fetch(baseUrl + path, {
+    credentials: 'include',
+    ...options,
+    headers,
+  })
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)
