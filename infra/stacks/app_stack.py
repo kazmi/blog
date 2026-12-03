@@ -2,6 +2,8 @@ import json
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_certificatemanager as acm
+from aws_cdk import aws_cloudfront as cloudfront
+from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecr as ecr
 from aws_cdk import aws_ecs as ecs
@@ -11,6 +13,7 @@ from aws_cdk import aws_logs as logs
 from aws_cdk import aws_rds as rds
 from aws_cdk import aws_route53 as route53
 from aws_cdk import aws_route53_targets as targets
+from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
@@ -38,6 +41,7 @@ class AppStack(Stack):
         construct_id: str,
         deploy_role: iam.IRole,
         domain_name: str,
+        panel_certificate: acm.ICertificate,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -363,6 +367,71 @@ class AppStack(Stack):
             ),
         )
 
+        panel_bucket = s3.Bucket(
+            self,
+            "PanelBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            enforce_ssl=True,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+        )
+
+        panel_distribution = cloudfront.Distribution(
+            self,
+            "PanelDistribution",
+            domain_names=[f"panel.{domain_name}"],
+            certificate=panel_certificate,
+            default_root_object="index.html",
+            default_behavior=cloudfront.BehaviorOptions(
+                origin=origins.S3BucketOrigin.with_origin_access_control(panel_bucket),
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            ),
+            error_responses=[
+                cloudfront.ErrorResponse(
+                    http_status=status,
+                    response_http_status=200,
+                    response_page_path="/index.html",
+                    ttl=Duration.seconds(0),
+                )
+                for status in (403, 404)
+            ],
+        )
+
+        route53.ARecord(
+            self,
+            "PanelRecord",
+            zone=zone,
+            record_name="panel",
+            target=route53.RecordTarget.from_alias(
+                targets.CloudFrontTarget(panel_distribution)
+            ),
+        )
+
+        iam.Policy(
+            self,
+            "DeployPanel",
+            roles=[deploy_role],
+            statements=[
+                iam.PolicyStatement(
+                    actions=["s3:ListBucket"],
+                    resources=[panel_bucket.bucket_arn],
+                ),
+                iam.PolicyStatement(
+                    actions=["s3:PutObject", "s3:DeleteObject"],
+                    resources=[panel_bucket.arn_for_objects("*")],
+                ),
+                iam.PolicyStatement(
+                    actions=["cloudfront:CreateInvalidation"],
+                    resources=[
+                        (
+                            f"arn:aws:cloudfront::{self.account}"
+                            f":distribution/{panel_distribution.distribution_id}"
+                        )
+                    ],
+                ),
+            ],
+        )
+
         iam.Policy(
             self,
             "DeployRunMigration",
@@ -456,3 +525,6 @@ class AppStack(Stack):
         CfnOutput(self, "ApiTaskFamily", value=self.api_task.family)
         CfnOutput(self, "AlbUrl", value=f"http://{self.alb.load_balancer_dns_name}")
         CfnOutput(self, "ApiUrl", value=f"https://{api_domain}")
+        CfnOutput(self, "PanelBucketName", value=panel_bucket.bucket_name)
+        CfnOutput(self, "PanelDistributionId", value=panel_distribution.distribution_id)
+        CfnOutput(self, "PanelUrl", value=f"https://panel.{domain_name}")
