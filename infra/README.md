@@ -108,8 +108,9 @@ The panel is served at `https://panel.<domain>`, the same way. The panel and the
 1. `cdk deploy BlogPanelCert BlogApp`. A new CloudFront distribution takes several minutes to create.
 2. Run the `API Deploy` workflow. A CDK deploy leaves the service with no tasks (desired count 0) and the placeholder image, and the workflow puts the real image and `APP_ENV=production` in place.
 3. Run the `Seed` workflow with an image tag that contains `/seed`, to create the demo user. Read its password in Secrets Manager (`SeedUserSecret`).
+4. Run the `Panel Deploy` workflow. It builds the panel, uploads it to the bucket and clears the CDN cache. Then open `https://panel.<domain>` and sign in.
 
-Set the repository variable `DEPLOY_ENABLED` to `false` before `cdk destroy BlogApp`, so a push to `main` doesn't try to deploy into a missing stack.
+Set the repository variable `DEPLOY_ENABLED` to `false` before `cdk destroy BlogApp`, so a push to `main` doesn't try to deploy the API or the panel into a missing stack.
 
 ## Project structure
 

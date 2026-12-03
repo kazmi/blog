@@ -119,6 +119,19 @@ Run `npm run gen:api` after the spec changes. The types only check the code at c
 
 `openapi-typescript` declares a peer dependency on TypeScript 5, so `package.json` has an `overrides` entry that points it at the project's TypeScript.
 
+## Deployment
+
+The panel is a static site. The `Panel Deploy` workflow (`.github/workflows/panel-deploy.yml`) publishes it to the S3 bucket behind `https://panel.<domain>`, which the [infra](../infra/README.md) stacks create. It:
+
+1. runs Panel CI;
+2. reads the bucket, the distribution and the API address from the `BlogApp` stack outputs;
+3. builds the panel with `VITE_API_URL` set to that API address;
+4. uploads `assets/` first, then the other files, and clears the CDN cache. Files in `assets/` have hashed names and are cached for a year. Old ones are kept, so a page that is still open can load its files. `index.html` is never cached.
+
+It runs on a push to `main` that changes `panel/`, when the repository variable `DEPLOY_ENABLED` is `true`. You can also run it by hand from the Actions tab. `BlogApp` must be deployed first.
+
+In development the dev server proxies `/v1` to the API, so `VITE_API_URL` is empty. The deployed panel calls the API on its own domain, so the API allows the panel's origin with CORS (`CORS_ALLOWED_ORIGINS`, see the [API README](../api/README.md#cross-origin-requests-cors)).
+
 ## Errors
 
 `api()` in `src/lib/api.ts` turns a non-2xx response into an `ApiError`. It carries the HTTP `status`, and the parsed [problem details](../api/README.md#error-responses) in `problem` (or `null` when the body isn't a problem document). Its message is the `detail`, then the `title`, then `Request failed (<status>)`.
