@@ -13,6 +13,7 @@ func (app *application) routes() http.Handler {
 	router.Use(app.logRequests)
 	router.Use(app.recordMetrics)
 	router.Use(app.recoverPanic)
+	router.Use(app.enableCORS)
 	router.Use(app.rateLimit)
 	router.Use(app.authenticate)
 

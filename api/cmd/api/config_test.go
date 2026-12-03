@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -68,6 +69,13 @@ func TestLoadConfig(t *testing.T) {
 				limiter: limiterConfig{rps: 2, burst: 4, enabled: true}, trustProxy: true},
 		},
 		{name: "trust proxy invalid", env: map[string]string{"TRUST_PROXY": "maybe"}, wantErr: true},
+		{
+			name: "cors origins",
+			env:  map[string]string{"CORS_ALLOWED_ORIGINS": "https://panel.example.com,https://web.example.com"},
+			want: config{port: 4000, env: "development", db: dbConfig{dsn: testDSN}, jwt: jwtConfig{secret: testSecret},
+				limiter: limiterConfig{rps: 2, burst: 4, enabled: true},
+				cors:    corsConfig{trustedOrigins: []string{"https://panel.example.com", "https://web.example.com"}}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -86,6 +94,7 @@ func TestLoadConfig(t *testing.T) {
 			t.Setenv("LIMITER_RPS", "")
 			t.Setenv("LIMITER_BURST", "")
 			t.Setenv("TRUST_PROXY", "")
+			t.Setenv("CORS_ALLOWED_ORIGINS", "")
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
@@ -93,7 +102,7 @@ func TestLoadConfig(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 		})

@@ -340,3 +340,130 @@ func TestRecoverPanic(t *testing.T) {
 		t.Error("response leaks the panic value")
 	}
 }
+
+func TestEnableCORS(t *testing.T) {
+	const trusted = "https://panel.example.com"
+
+	newApp := func() *application {
+		app := newTestApp()
+		app.config.cors = corsConfig{trustedOrigins: []string{trusted}}
+		return app
+	}
+
+	preflight := func(path string) *http.Request {
+		req := httptest.NewRequest(http.MethodOptions, path, nil)
+		req.Header.Set("Origin", trusted)
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		return req
+	}
+
+	t.Run("other origin gets no CORS headers", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+		req.Header.Set("Origin", "https://evil.example")
+		res := httptest.NewRecorder()
+		newApp().routes().ServeHTTP(res, req)
+
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != "" {
+			t.Errorf("Allow-Origin = %q, want none", got)
+		}
+	})
+
+	t.Run("no origin gets no CORS headers", func(t *testing.T) {
+		res := httptest.NewRecorder()
+		newApp().routes().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/v1/me", nil))
+
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != "" {
+			t.Errorf("Allow-Origin = %q, want none", got)
+		}
+	})
+
+	t.Run("preflight answers with the allowed methods and headers", func(t *testing.T) {
+		res := httptest.NewRecorder()
+		newApp().routes().ServeHTTP(res, preflight("/v1/auth/login"))
+
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != trusted {
+			t.Errorf("Allow-Origin = %q, want %q", got, trusted)
+		}
+		if got := res.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
+			t.Errorf("Allow-Credentials = %q, want true", got)
+		}
+		if got := res.Header().Get("Access-Control-Allow-Headers"); !strings.Contains(got, "traceparent") {
+			t.Errorf("Allow-Headers = %q, want it to include traceparent", got)
+		}
+		if res.Header().Get("Access-Control-Allow-Methods") == "" {
+			t.Error("missing Allow-Methods")
+		}
+	})
+
+	t.Run("preflight from another origin is not approved", func(t *testing.T) {
+		req := preflight("/v1/auth/login")
+		req.Header.Set("Origin", "https://evil.example")
+		res := httptest.NewRecorder()
+		newApp().routes().ServeHTTP(res, req)
+
+		if res.Code == http.StatusNoContent {
+			t.Error("a preflight from another origin was approved")
+		}
+		if got := res.Header().Get("Access-Control-Allow-Methods"); got != "" {
+			t.Errorf("Allow-Methods = %q, want none", got)
+		}
+	})
+
+	t.Run("preflight needs no token", func(t *testing.T) {
+		res := httptest.NewRecorder()
+		newApp().routes().ServeHTTP(res, preflight("/v1/auth/login"))
+
+		if res.Code != http.StatusNoContent {
+			t.Errorf("status = %d, want 204", res.Code)
+		}
+	})
+
+	t.Run("preflight is not rate limited", func(t *testing.T) {
+		app := newApp()
+		app.config.limiter = limiterConfig{rps: 0.001, burst: 1, enabled: true}
+		h := app.routes()
+
+		for i := 1; i <= 3; i++ {
+			res := httptest.NewRecorder()
+			h.ServeHTTP(res, preflight("/v1/auth/login"))
+			if res.Code != http.StatusNoContent {
+				t.Errorf("preflight %d: status = %d, want 204", i, res.Code)
+			}
+		}
+	})
+
+	t.Run("a 401 carries the CORS headers", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+		req.Header.Set("Origin", trusted)
+		res := httptest.NewRecorder()
+		newApp().routes().ServeHTTP(res, req)
+
+		if res.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", res.Code)
+		}
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != trusted {
+			t.Errorf("Allow-Origin = %q, want %q", got, trusted)
+		}
+	})
+
+	t.Run("a 429 carries the CORS headers", func(t *testing.T) {
+		app := newApp()
+		app.config.limiter = limiterConfig{rps: 0.001, burst: 1, enabled: true}
+		h := app.routes()
+
+		var res *httptest.ResponseRecorder
+		for i := 0; i < 2; i++ {
+			req := httptest.NewRequest(http.MethodGet, "/v1/me", nil)
+			req.Header.Set("Origin", trusted)
+			res = httptest.NewRecorder()
+			h.ServeHTTP(res, req)
+		}
+
+		if res.Code != http.StatusTooManyRequests {
+			t.Fatalf("status = %d, want 429", res.Code)
+		}
+		if got := res.Header().Get("Access-Control-Allow-Origin"); got != trusted {
+			t.Errorf("Allow-Origin = %q, want %q", got, trusted)
+		}
+	})
+}
