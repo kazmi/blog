@@ -180,22 +180,31 @@ curl -i -X POST localhost:4000/v1/auth/login -d '{"email":"","password":""}'
 
 The API is configured with environment variables.
 
-| Variable       | Default       | Description                                                        |
-|----------------|---------------|--------------------------------------------------------------------|
-| `PORT`         | `4000`        | API server port (1-65535)                                          |
-| `APP_ENV`      | `development` | Environment (`development`/`production`)                           |
-| `DATABASE_URL` | none          | Postgres connection string. Takes precedence over the `DB_*` parts |
-| `DB_HOST`      | none          | Database host. Required if `DATABASE_URL` is not set               |
-| `DB_PORT`      | `5432`        | Database port                                                      |
-| `DB_USER`      | none          | Database user. Required if `DATABASE_URL` is not set               |
-| `DB_PASSWORD`  | none          | Database password. Required if `DATABASE_URL` is not set           |
-| `DB_NAME`      | none          | Database name. Required if `DATABASE_URL` is not set               |
-| `DB_SSLMODE`   | `require`     | Postgres `sslmode`, for example `disable` for a local database     |
-| `JWT_SECRET`   | none          | Token signing secret, 32+ bytes. **Required**                      |
+| Variable               | Default       | Description                                                                                       |
+|------------------------|---------------|---------------------------------------------------------------------------------------------------|
+| `PORT`                 | `4000`        | API server port (1-65535)                                                                         |
+| `APP_ENV`              | `development` | Environment (`development`/`production`)                                                          |
+| `DATABASE_URL`         | none          | Postgres connection string. Takes precedence over the `DB_*` parts                                |
+| `DB_HOST`              | none          | Database host. Required if `DATABASE_URL` is not set                                              |
+| `DB_PORT`              | `5432`        | Database port                                                                                     |
+| `DB_USER`              | none          | Database user. Required if `DATABASE_URL` is not set                                              |
+| `DB_PASSWORD`          | none          | Database password. Required if `DATABASE_URL` is not set                                          |
+| `DB_NAME`              | none          | Database name. Required if `DATABASE_URL` is not set                                              |
+| `DB_SSLMODE`           | `require`     | Postgres `sslmode`, for example `disable` for a local database                                    |
+| `JWT_SECRET`           | none          | Token signing secret, 32+ bytes. **Required**                                                     |
+| `CORS_ALLOWED_ORIGINS` | none          | Browser origins allowed to call the API, comma-separated. See [CORS](#cross-origin-requests-cors) |
 
 The database is configured with either `DATABASE_URL` or the `DB_*` parts. `DATABASE_URL` looks like `postgresql://user:password@host:5432/dbname`. The parts form exists for platforms that inject credentials as separate variables, such as ECS with Secrets Manager. Special characters in the password are escaped for you. The API exits at startup if neither form is complete, or if the database can't be reached within 5 seconds. When using the Compose database, the user, password and database name must match the root `.env`.
 
 `JWT_SECRET` is the key that signs access tokens. Generate one with `openssl rand -base64 48`. The API exits at startup if it is missing or shorter than 32 bytes. Use a different secret in each environment, because anyone who has it can create valid tokens.
+
+### Cross-origin requests (CORS)
+
+The panel is served from its own origin (`https://panel.mydemo.blog`), so a browser only lets it call the API if the API allows that origin. Set `CORS_ALLOWED_ORIGINS` to the allowed origins, separated by commas, for example `https://panel.mydemo.blog`. An origin is the scheme and host with no path or trailing slash, and it must match exactly. Spaces around the commas are not trimmed.
+
+For a request from an allowed origin, the API adds `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials` (so the refresh cookie is stored and sent) and `Access-Control-Expose-Headers: X-Trace-ID`. It also answers the browser's preflight (`OPTIONS`) request itself, with a 204 and the allowed methods and headers (`Authorization`, `Content-Type`, `traceparent` and `tracestate`). The CORS middleware runs before the rate limiter and authentication, so a preflight needs no token and isn't rate limited, and error responses such as 401 and 429 carry the CORS headers too.
+
+Requests from any other origin, and requests with no `Origin` header, get no CORS headers. With the variable unset, no origin is allowed. You don't need it for local development, because the panel's dev server proxies `/v1` to the API, so both share one origin.
 
 For local development, copy the example file and edit it:
 

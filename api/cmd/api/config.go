@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/dbconfig"
@@ -15,6 +16,7 @@ type config struct {
 	db         dbConfig
 	jwt        jwtConfig
 	limiter    limiterConfig
+	cors       corsConfig
 	trustProxy bool
 }
 
@@ -30,6 +32,10 @@ type limiterConfig struct {
 	rps     float64
 	burst   int
 	enabled bool
+}
+
+type corsConfig struct {
+	trustedOrigins []string
 }
 
 func loadConfig() (config, error) {
@@ -81,6 +87,11 @@ func loadConfig() (config, error) {
 			return config{}, fmt.Errorf("invalid TRUST_PROXY %q: must be true or false", v)
 		}
 		cfg.trustProxy = t
+	}
+	if v := os.Getenv("CORS_ALLOWED_ORIGINS"); v != "" {
+		cfg.cors.trustedOrigins = strings.FieldsFunc(v, func(r rune) bool {
+			return r == ','
+		})
 	}
 
 	return cfg, nil
