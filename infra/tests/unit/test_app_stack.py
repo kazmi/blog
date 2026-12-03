@@ -4,6 +4,7 @@ import yaml
 from aws_cdk.assertions import Match, Template
 
 from stacks.app_stack import AppStack
+from stacks.panel_cert_stack import PanelCertStack
 from stacks.registry_stack import RegistryStack
 
 
@@ -11,13 +12,23 @@ from stacks.registry_stack import RegistryStack
 def template() -> Template:
     app = core.App()
     env = core.Environment(account="123456789012", region="eu-west-1")
+    cert_env = core.Environment(account="123456789012", region="us-east-1")
     registry = RegistryStack(app, "registry", env=env)
+    panel_cert = PanelCertStack(
+        app,
+        "panel-cert",
+        env=cert_env,
+        domain_name="example.com",
+        cross_region_references=True,
+    )
     stack = AppStack(
         app,
         "app",
         env=env,
         deploy_role=registry.deploy_role,
         domain_name="example.com",
+        panel_certificate=panel_cert.certificate,
+        cross_region_references=True,
     )
     return Template.from_stack(stack)
 
@@ -537,3 +548,71 @@ def test_outputs(template):
     template.has_output("MigrateTaskFamily", {})
     template.has_output("TaskSecurityGroupId", {})
     template.has_output("PublicSubnetIds", {})
+
+
+def test_panel_bucket_is_private_and_deleted_with_the_stack(template):
+    template.has_resource_properties(
+        "AWS::S3::Bucket",
+        {
+            "PublicAccessBlockConfiguration": {
+                "BlockPublicAcls": True,
+                "BlockPublicPolicy": True,
+                "IgnorePublicAcls": True,
+                "RestrictPublicBuckets": True,
+            }
+        },
+    )
+    template.resource_count_is("Custom::S3AutoDeleteObjects", 1)
+
+
+def test_panel_distribution_serves_the_panel_domain(template):
+    template.has_resource_properties(
+        "AWS::CloudFront::Distribution",
+        {
+            "DistributionConfig": {
+                "Aliases": ["panel.example.com"],
+                "DefaultRootObject": "index.html",
+            }
+        },
+    )
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_panel_distribution_serves_index_html_for_missing_files(template, status):
+    template.has_resource_properties(
+        "AWS::CloudFront::Distribution",
+        {
+            "DistributionConfig": {
+                "CustomErrorResponses": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "ErrorCode": status,
+                                "ResponseCode": 200,
+                                "ResponsePagePath": "/index.html",
+                            }
+                        )
+                    ]
+                )
+            }
+        },
+    )
+
+
+def test_panel_record_points_at_the_distribution(template):
+    template.has_resource_properties(
+        "AWS::Route53::RecordSet", {"Name": "panel.example.com.", "Type": "A"}
+    )
+
+
+def test_deploy_role_can_invalidate_the_panel_distribution(template):
+    template.has_resource_properties(
+        "AWS::IAM::Policy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [Match.object_like({"Action": "cloudfront:CreateInvalidation"})]
+                )
+            }
+        },
+    )

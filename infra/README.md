@@ -43,14 +43,15 @@ cdk deploy BlogRegistry
 cdk destroy BlogApp
 ```
 
-`cdk bootstrap` creates a small S3 bucket and some IAM roles that CDK needs to deploy. It costs almost nothing, and you leave it in place.
+`cdk bootstrap` creates a small S3 bucket and some IAM roles that CDK needs to deploy. It costs almost nothing, and you leave it in place. `BlogPanelCert` is in `us-east-1`, so bootstrap that region too, once: `cdk bootstrap aws://<account-id>/us-east-1`.
 
 ## Stacks
 
-| Stack          | Contents                                                       | Lifetime                              |
-|----------------|----------------------------------------------------------------|---------------------------------------|
-| `BlogRegistry` | ECR repository for the API image, GitHub deploy role           | Kept. The repository survives destroy |
-| `BlogApp`      | Network, database, one-off tasks, API service, load balancer, HTTPS | Deployed and destroyed as needed |
+| Stack           | Contents                                                                           | Lifetime                              |
+|-----------------|------------------------------------------------------------------------------------|---------------------------------------|
+| `BlogRegistry`  | ECR repository for the API image, GitHub deploy role                               | Kept. The repository survives destroy |
+| `BlogPanelCert` | Certificate for `panel.<domain>`, in `us-east-1`                                   | Kept. Deploy it before `BlogApp`      |
+| `BlogApp`       | Network, database, one-off tasks, API service, load balancer, HTTPS, panel hosting | Deployed and destroyed as needed      |
 
 The registry is a separate stack so that destroying the app doesn't delete the images the pipeline has pushed. Always name the stack you want to destroy. `cdk destroy --all` would also remove `BlogRegistry` from CloudFormation, and because the repository is retained, deploying the stack again would then fail with "already exists".
 
@@ -66,6 +67,10 @@ It also holds the GitHub OIDC provider and an IAM role that the `API Deploy` wor
 
 `cdk deploy` prints the repository URI as `RepoUri` and the role's ARN as `DeployRoleArn`.
 
+### BlogPanelCert
+
+An ACM certificate for `panel.<domain>`, validated through the Route 53 zone. CloudFront only accepts certificates from `us-east-1`, so it can't live in `BlogApp`, which is in `eu-west-1`. Both stacks set `cross_region_references`, and CDK passes the certificate to `BlogApp`. Deploy this stack first.
+
 ### BlogApp
 
 The stack is disposable: deploy it for a demo, then destroy it. Everything in it is removed on destroy, including the database (no snapshot is kept) and its secrets. The domain and its hosted zone live outside the stack (see [Domain and HTTPS](#domain-and-https)).
@@ -77,11 +82,12 @@ The stack is disposable: deploy it for a demo, then destroy it. Everything in it
 - **Load balancer:** an internet-facing ALB. The HTTPS listener (443) uses an ACM certificate and forwards to the service. The HTTP listener (80) redirects to HTTPS. The target group checks `/readyz`.
 - **DNS:** an alias record `api.<domain>` points at the ALB.
 - **Security groups:** the one-off tasks' group has no inbound rules. The ALB accepts 80 and 443 from anywhere. The service accepts port 4000 only from the ALB. The database accepts its port only from the task and service groups.
-- **Deploy permissions:** the GitHub deploy role can register task definitions, run the one-off tasks, update the API service and read the stack outputs.
+- **Panel hosting:** a private S3 bucket behind a CloudFront distribution at `panel.<domain>`, using the certificate from `BlogPanelCert`. CloudFront reads the bucket through origin access control, redirects HTTP to HTTPS, and serves `index.html` when a path isn't a file (such as `/login`), so page reloads work. An alias record `panel.<domain>` points at the distribution. The bucket and its files are removed on destroy, and it starts empty until the panel is uploaded.
+- **Deploy permissions:** the GitHub deploy role can register task definitions, run the one-off tasks, update the API service, read the stack outputs, upload to the panel bucket and invalidate the distribution.
 
 The task definitions hold a placeholder image. The stack doesn't know which API image to run, because that changes with every commit. The `API Deploy` workflow registers a revision with the real image and updates the service. The one-off tasks run in the public subnets with a public IP, because the isolated subnets have no route to ECR, Secrets Manager or CloudWatch. For production you would use private subnets with a NAT gateway or VPC endpoints.
 
-`cdk deploy` prints these outputs, which the workflows read: `ClusterName`, `MigrateTaskFamily`, `SeedTaskFamily`, `TaskSecurityGroupId`, `PublicSubnetIds`, `ServiceName`, `ApiTaskFamily`, `AlbUrl` and `ApiUrl`.
+`cdk deploy` prints these outputs, which the workflows read: `ClusterName`, `MigrateTaskFamily`, `SeedTaskFamily`, `TaskSecurityGroupId`, `PublicSubnetIds`, `ServiceName`, `ApiTaskFamily`, `AlbUrl`, `ApiUrl`, `PanelBucketName`, `PanelDistributionId` and `PanelUrl`.
 
 ### Domain and HTTPS
 
@@ -95,9 +101,11 @@ The domain and its Route 53 public hosted zone are created by hand and are not p
 
 The stack looks the zone up, so the stack needs an account and region (`env`). It then creates the certificate, validates it through the zone and adds the `api` alias record. Alias records follow the load balancer, so the name keeps working after a destroy and redeploy.
 
+The panel is served at `https://panel.<domain>`, the same way. The panel and the API must stay on the same site (`<domain>`), or the browser drops the `SameSite=Strict` refresh cookie. The API allows the panel's origin through `CORS_ALLOWED_ORIGINS`.
+
 ### Deploying
 
-1. `cdk deploy BlogApp`
+1. `cdk deploy BlogPanelCert BlogApp`. A new CloudFront distribution takes several minutes to create.
 2. Run the `API Deploy` workflow. A CDK deploy leaves the service with no tasks (desired count 0) and the placeholder image, and the workflow puts the real image and `APP_ENV=production` in place.
 3. Run the `Seed` workflow with an image tag that contains `/seed`, to create the demo user. Read its password in Secrets Manager (`SeedUserSecret`).
 
@@ -110,7 +118,8 @@ infra/
 ├── app.py                 # CDK app entry point: creates the stacks
 ├── cdk.json               # tells the CDK CLI how to run the app
 ├── stacks/
-│   ├── app_stack.py       # BlogApp: network, database, tasks, API service, ALB, DNS
+│   ├── app_stack.py       # BlogApp: network, database, tasks, API service, ALB, DNS, panel hosting
+│   ├── panel_cert_stack.py # BlogPanelCert: the panel's certificate, in us-east-1
 │   └── registry_stack.py  # BlogRegistry: the ECR repository and deploy role
 ├── tests/
 │   └── unit/              # stack tests (pytest and CDK assertions)
