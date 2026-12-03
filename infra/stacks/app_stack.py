@@ -229,6 +229,7 @@ class AppStack(Stack):
                 "PORT": "4000",
                 "APP_ENV": "development",
                 "TRUST_PROXY": "true",
+                "CORS_ALLOWED_ORIGINS": f"https://panel.{domain_name}",
                 "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://127.0.0.1:4318/v1/traces",
             },
             secrets={
