@@ -211,3 +211,36 @@ func TestPostModelUpdate(t *testing.T) {
 		}
 	})
 }
+
+func TestPostModelTrashRestorePurge(t *testing.T) {
+	posts, author := setupPosts(t)
+
+	p := newTestPost(author.ID, "hello")
+	if err := posts.Insert(t.Context(), p); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+
+	steps := []struct {
+		name string
+		do   func() error
+		want error
+	}{
+		{"purge a live post", func() error { return posts.Purge(t.Context(), p.ID) }, ErrRecordNotFound},
+		{"restore a live post", func() error { return posts.Restore(t.Context(), p.ID) }, ErrRecordNotFound},
+		{"trash", func() error { return posts.Trash(t.Context(), p.ID) }, nil},
+		{"update a trashed post", func() error { return posts.Update(t.Context(), p) }, ErrRecordNotFound},
+		{"hidden from GetByID", func() error { _, err := posts.GetByID(t.Context(), p.ID); return err }, ErrRecordNotFound},
+		{"hidden from GetBySlug", func() error { _, err := posts.GetBySlug(t.Context(), "hello"); return err }, ErrRecordNotFound},
+		{"trash again", func() error { return posts.Trash(t.Context(), p.ID) }, ErrRecordNotFound},
+		{"restore", func() error { return posts.Restore(t.Context(), p.ID) }, nil},
+		{"visible again", func() error { _, err := posts.GetBySlug(t.Context(), "hello"); return err }, nil},
+		{"trash before purge", func() error { return posts.Trash(t.Context(), p.ID) }, nil},
+		{"purge", func() error { return posts.Purge(t.Context(), p.ID) }, nil},
+		{"restore after purge", func() error { return posts.Restore(t.Context(), p.ID) }, ErrRecordNotFound},
+	}
+	for _, s := range steps {
+		if err := s.do(); !errors.Is(err, s.want) {
+			t.Fatalf("%s: err = %v, want %v", s.name, err, s.want)
+		}
+	}
+}
