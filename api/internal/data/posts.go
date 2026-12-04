@@ -1,0 +1,80 @@
+package data
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrDuplicateSlug = errors.New("duplicate slug")
+)
+
+type Post struct {
+	ID          uuid.UUID  `json:"id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	Title       string     `json:"title"`
+	Slug        string     `json:"slug"`
+	Body        string     `json:"body,omitempty"`
+	Tags        []string   `json:"tags"`
+	PublishedAt *time.Time `json:"published_at"`
+	DeletedAt   *time.Time `json:"-"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type PostModel struct {
+	db *pgxpool.Pool
+}
+
+func (m PostModel) Insert(ctx context.Context, p *Post) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		INSERT INTO posts (user_id, title, slug, body, tags, published_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id, created_at, updated_at`
+
+	args := []any{p.UserID, p.Title, p.Slug, p.Body, p.Tags, p.PublishedAt}
+
+	err := m.db.QueryRow(ctx, query, args...).Scan(&p.ID, &p.CreatedAt, &p.UpdatedAt)
+	if err != nil {
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
+			return ErrDuplicateSlug
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (m PostModel) GetBySlug(ctx context.Context, slug string) (*Post, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, user_id, title, slug, body, tags, published_at, created_at, updated_at
+		FROM posts
+		WHERE slug = $1 AND published_at IS NOT NULL AND deleted_at IS NULL`
+
+	var p Post
+
+	err := m.db.QueryRow(ctx, query, slug).Scan(
+		&p.ID, &p.UserID, &p.Title, &p.Slug, &p.Body, &p.Tags,
+		&p.PublishedAt, &p.CreatedAt, &p.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+
+	return &p, nil
+}
