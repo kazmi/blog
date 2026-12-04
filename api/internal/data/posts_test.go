@@ -118,3 +118,96 @@ func TestPostModelGetBySlugNotFound(t *testing.T) {
 		})
 	}
 }
+
+func TestPostModelGetByID(t *testing.T) {
+	now := time.Now()
+	tests := []struct {
+		name        string
+		publishedAt *time.Time
+	}{
+		{"published", &now},
+		{"draft", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			posts, author := setupPosts(t)
+
+			p := newTestPost(author.ID, "hello")
+			p.PublishedAt = tt.publishedAt
+			if err := posts.Insert(t.Context(), p); err != nil {
+				t.Fatalf("Insert: %v", err)
+			}
+
+			got, err := posts.GetByID(t.Context(), p.ID)
+			if err != nil {
+				t.Fatalf("GetByID: %v", err)
+			}
+			if got.ID != p.ID {
+				t.Errorf("ID = %s, want %s", got.ID, p.ID)
+			}
+			if (got.PublishedAt == nil) != (tt.publishedAt == nil) {
+				t.Errorf("PublishedAt = %v, want %v", got.PublishedAt, tt.publishedAt)
+			}
+		})
+	}
+
+	t.Run("missing", func(t *testing.T) {
+		posts, _ := setupPosts(t)
+
+		_, err := posts.GetByID(t.Context(), uuid.New())
+		if !errors.Is(err, ErrRecordNotFound) {
+			t.Errorf("err = %v, want ErrRecordNotFound", err)
+		}
+	})
+}
+
+func TestPostModelUpdate(t *testing.T) {
+	posts, author := setupPosts(t)
+
+	p := newTestPost(author.ID, "hello")
+	other := newTestPost(author.ID, "taken")
+	for _, post := range []*Post{p, other} {
+		if err := posts.Insert(t.Context(), post); err != nil {
+			t.Fatalf("Insert %s: %v", post.Slug, err)
+		}
+	}
+
+	t.Run("changes the fields", func(t *testing.T) {
+		p.Title = "Hello again"
+		p.Tags = []string{"updated"}
+		before := p.UpdatedAt
+
+		if err := posts.Update(t.Context(), p); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if !p.UpdatedAt.After(before) {
+			t.Errorf("UpdatedAt = %v, want after %v", p.UpdatedAt, before)
+		}
+
+		got, err := posts.GetByID(t.Context(), p.ID)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		if got.Title != "Hello again" || !slices.Equal(got.Tags, []string{"updated"}) {
+			t.Errorf("got title %q and tags %v", got.Title, got.Tags)
+		}
+	})
+
+	t.Run("duplicate slug", func(t *testing.T) {
+		clash := *p
+		clash.Slug = "taken"
+
+		if err := posts.Update(t.Context(), &clash); !errors.Is(err, ErrDuplicateSlug) {
+			t.Errorf("err = %v, want ErrDuplicateSlug", err)
+		}
+	})
+
+	t.Run("missing", func(t *testing.T) {
+		missing := newTestPost(author.ID, "missing")
+		missing.ID = uuid.New()
+
+		if err := posts.Update(t.Context(), missing); !errors.Is(err, ErrRecordNotFound) {
+			t.Errorf("err = %v, want ErrRecordNotFound", err)
+		}
+	})
+}

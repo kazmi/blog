@@ -78,3 +78,55 @@ func (m PostModel) GetBySlug(ctx context.Context, slug string) (*Post, error) {
 
 	return &p, nil
 }
+
+func (m PostModel) GetByID(ctx context.Context, id uuid.UUID) (*Post, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT id, user_id, title, slug, body, tags, published_at, created_at, updated_at
+		FROM posts
+		WHERE id = $1 AND deleted_at IS NULL`
+
+	var p Post
+
+	err := m.db.QueryRow(ctx, query, id).Scan(
+		&p.ID, &p.UserID, &p.Title, &p.Slug, &p.Body, &p.Tags,
+		&p.PublishedAt, &p.CreatedAt, &p.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrRecordNotFound
+		}
+		return nil, err
+	}
+
+	return &p, nil
+}
+
+func (m PostModel) Update(ctx context.Context, p *Post) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		UPDATE posts
+		SET title = $1, slug = $2, body = $3, tags = $4, published_at = $5, updated_at = now()
+		WHERE id = $6 AND deleted_at IS NULL
+		RETURNING updated_at`
+
+	args := []any{
+		p.Title, p.Slug, p.Body, p.Tags, p.PublishedAt, p.ID,
+	}
+
+	err := m.db.QueryRow(ctx, query, args...).Scan(&p.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrRecordNotFound
+		}
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
+			return ErrDuplicateSlug
+		}
+		return err
+	}
+	return nil
+}
