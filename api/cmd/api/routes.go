@@ -28,6 +28,7 @@ func (app *application) routes() http.Handler {
 		r.Get("/v1/me", app.meHandler)
 
 		r.Post("/v1/admin/posts", app.createPostHandler)
+		r.Get("/v1/admin/posts/{id}", app.showPostHandler)
 	})
 
 	router.Post("/v1/auth/login", app.loginHandler)

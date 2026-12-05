@@ -135,6 +135,26 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
+  /v1/admin/posts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PostID'
+    get:
+      summary: Get a post, drafts included
+      operationId: "getAdminPost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The post, with its body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -142,6 +162,17 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  parameters:
+    PostID:
+      in: path
+      name: id
+      required: true
+      description: The post's ID
+      schema:
+        type: string
+        format: uuid
+        example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
 
   schemas:
     Problem:
@@ -391,3 +422,16 @@ components:
             status: 409
             detail: A post with this title already exists
             instance: /v1/admin/posts
+
+    NotFound:
+      description: The resource doesn't exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: The requested resource could not be found.
+            instance: /v1/admin/posts/0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f

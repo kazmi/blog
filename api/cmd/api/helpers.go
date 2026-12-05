@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 )
 
 const (
@@ -115,4 +118,8 @@ func (app *application) readJSONOrFail(w http.ResponseWriter, r *http.Request, d
 		app.serverErrorResponse(w, r, err)
 	}
 	return false
+}
+
+func (app *application) readIDParam(r *http.Request) (uuid.UUID, error) {
+	return uuid.Parse(chi.URLParam(r, "id"))
 }
