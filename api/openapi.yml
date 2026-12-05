@@ -198,6 +198,55 @@ paths:
         '422': { $ref: '#/components/responses/ValidationProblem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
+    delete:
+      summary: Move a post to the trash
+      description: >-
+        The post keeps its published_at, so restoring it brings it back as it
+        was. Trashed posts are hidden from every read.
+      operationId: "trashPost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: The post is in the trash
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/admin/posts/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/PostID'
+    post:
+      summary: Take a post out of the trash
+      description: Returns 404 when the post isn't in the trash.
+      operationId: "restorePost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: The post is out of the trash
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/admin/posts/{id}/permanent:
+    parameters:
+      - $ref: '#/components/parameters/PostID'
+    delete:
+      summary: Delete a post forever
+      description: Only a post that is already in the trash can be deleted forever.
+      operationId: "purgePost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: The post is deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
 
 components:
   securitySchemes:

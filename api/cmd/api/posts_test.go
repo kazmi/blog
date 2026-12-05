@@ -501,3 +501,98 @@ func TestListPostsErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestTrashRestorePurgePost(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token, err := app.accessTokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	post := &data.Post{UserID: user.ID, Title: "Hello", Slug: "hello", Body: "x"}
+	if err := app.models.Posts.Insert(t.Context(), post); err != nil {
+		t.Fatalf("insert post: %v", err)
+	}
+	path := "/v1/admin/posts/" + post.ID.String()
+
+	steps := []struct {
+		name       string
+		method     string
+		path       string
+		wantStatus int
+	}{
+		{"purge a live post", http.MethodDelete, path + "/permanent", http.StatusNotFound},
+		{"restore a live post", http.MethodPost, path + "/restore", http.StatusNotFound},
+		{"trash", http.MethodDelete, path, http.StatusNoContent},
+		{"hidden after trash", http.MethodGet, path, http.StatusNotFound},
+		{"trash again", http.MethodDelete, path, http.StatusNotFound},
+		{"restore", http.MethodPost, path + "/restore", http.StatusNoContent},
+		{"visible after restore", http.MethodGet, path, http.StatusOK},
+		{"trash before purge", http.MethodDelete, path, http.StatusNoContent},
+		{"purge", http.MethodDelete, path + "/permanent", http.StatusNoContent},
+		{"restore after purge", http.MethodPost, path + "/restore", http.StatusNotFound},
+	}
+
+	// The steps share one post and run in order, so stop at the first failure.
+	for _, s := range steps {
+		req := httptest.NewRequest(s.method, s.path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		res := httptest.NewRecorder()
+		app.routes().ServeHTTP(res, req)
+
+		if res.Code != s.wantStatus {
+			t.Fatalf("%s: status = %d, want %d: %s", s.name, res.Code, s.wantStatus, res.Body.String())
+		}
+		if s.wantStatus == http.StatusNoContent && res.Body.Len() != 0 {
+			t.Errorf("%s: body = %q, want empty", s.name, res.Body.String())
+		}
+	}
+}
+
+func TestTrashRestorePurgePostErrors(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token, err := app.accessTokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	endpoints := []struct {
+		name   string
+		method string
+		suffix string
+	}{
+		{"trash", http.MethodDelete, ""},
+		{"restore", http.MethodPost, "/restore"},
+		{"purge", http.MethodDelete, "/permanent"},
+	}
+
+	cases := []struct {
+		name       string
+		token      string
+		id         string
+		wantStatus int
+	}{
+		{"no token", "", uuid.NewString(), http.StatusUnauthorized},
+		{"not a UUID", token, "abc", http.StatusNotFound},
+		{"unknown ID", token, uuid.NewString(), http.StatusNotFound},
+	}
+
+	for _, e := range endpoints {
+		for _, c := range cases {
+			t.Run(e.name+"/"+c.name, func(t *testing.T) {
+				req := httptest.NewRequest(e.method, "/v1/admin/posts/"+c.id+e.suffix, nil)
+				if c.token != "" {
+					req.Header.Set("Authorization", "Bearer "+c.token)
+				}
+				res := httptest.NewRecorder()
+				app.routes().ServeHTTP(res, req)
+
+				if res.Code != c.wantStatus {
+					t.Fatalf("status = %d, want %d: %s", res.Code, c.wantStatus, res.Body.String())
+				}
+			})
+		}
+	}
+}
