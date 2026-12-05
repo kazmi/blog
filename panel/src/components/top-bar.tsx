@@ -37,7 +37,7 @@ export function TopBar({ isMenuOpen, onMenuPress }: TopBarProps) {
         <span className="font-heading text-sm font-bold">Blog admin</span>
       </div>
       <div className="flex items-center gap-3 text-sm">
-        <span>{user?.display_name}</span>
+        <span>Signed in as {user?.display_name}</span>
         <Button
           variant="ghost"
           size="sm"

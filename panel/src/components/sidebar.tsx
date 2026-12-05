@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 
-const links = [{ to: '/', label: 'Dashboard' }]
+const links = [{ to: '/posts', label: 'Blog posts' }]
 
 type SideBarProps = {
   isOpen: boolean
@@ -25,7 +25,6 @@ export function Sidebar({ isOpen, onNavigate }: SideBarProps) {
             <Link
               to={link.to}
               onClick={onNavigate}
-              activeOptions={{ exact: true }}
               className={cn(
                 'block border-l-4 border-transparent px-4 py-2 text-sm',
                 'hover:bg-muted',
