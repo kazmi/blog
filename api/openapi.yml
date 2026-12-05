@@ -19,6 +19,8 @@ info:
 tags:
   - name: Auth
     description: Sign in, sign out and refresh token
+  - name: Posts
+    description: Manage Posts
 
 paths:
   /v1/auth/login:
@@ -101,6 +103,156 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
+  /v1/admin/posts:
+    get:
+      summary: List posts, drafts included, most recently updated first
+      operationId: "listAdminPosts"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - in: query
+          name: deleted
+          required: false
+          description: true lists the trash instead of the posts that aren't in it
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: One page of posts. Trashed posts are left out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostList'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      summary: Create a post
+      operationId: "createPost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Post created
+          headers:
+            Location:
+              description: The URL of the new post
+              schema:
+                type: string
+                example: /v1/admin/posts/0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/admin/posts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PostID'
+    get:
+      summary: Get a post, drafts included
+      operationId: "getAdminPost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The post, with its body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    patch:
+      summary: Update a post. Only the fields sent change.
+      operationId: "updatePost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+      responses:
+        '200':
+          description: The updated post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    delete:
+      summary: Move a post to the trash
+      description: >-
+        The post keeps its published_at, so restoring it brings it back as it
+        was. Trashed posts are hidden from every read.
+      operationId: "trashPost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: The post is in the trash
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/admin/posts/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/PostID'
+    post:
+      summary: Take a post out of the trash
+      description: Returns 404 when the post isn't in the trash.
+      operationId: "restorePost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: The post is out of the trash
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/admin/posts/{id}/permanent:
+    parameters:
+      - $ref: '#/components/parameters/PostID'
+    delete:
+      summary: Delete a post forever
+      description: Only a post that is already in the trash can be deleted forever.
+      operationId: "purgePost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204':
+          description: The post is deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -108,6 +260,31 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  parameters:
+    PostID:
+      in: path
+      name: id
+      required: true
+      description: The post's ID
+      schema:
+        type: string
+        format: uuid
+        example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+
+    Page:
+      in: query
+      name: page
+      required: false
+      description: Page number, starting at 1
+      schema: { type: integer, minimum: 1, maximum: 10000000, default: 1 }
+
+    PageSize:
+      in: query
+      name: page_size
+      required: false
+      description: Number of posts per page
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
 
   schemas:
     Problem:
@@ -186,6 +363,122 @@ components:
           format: date-time
           example: '2026-12-02T09:30:00Z'
 
+    PostSummary:
+      type: object
+      required: [id, user_id, title, slug, tags, published_at, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+        user_id:
+          type: string
+          format: uuid
+          description: The author's user ID
+          example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+        title:
+          type: string
+          example: Hello, world
+        slug:
+          type: string
+          description: Generated from the title. It changes when the title changes.
+          example: hello-world
+        tags:
+          type: array
+          items: { type: string }
+          example: [go, postgres]
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null while the post is a draft
+          example: '2026-12-02T09:30:00Z'
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-01T18:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-12-02T09:30:00Z'
+
+    Post:
+      allOf:
+        - $ref: '#/components/schemas/PostSummary'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              type: string
+              description: Markdown
+              example: '# Hello\n\nMy first post.'
+
+    CreatePostRequest:
+      type: object
+      required: [title, body]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Hello, world
+        body:
+          type: string
+          minLength: 1
+          description: Markdown
+          example: '# Hello\n\nMy first post.'
+        tags:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Trimmed and lowercased by the server
+          items: { type: string, minLength: 1, maxLength: 30 }
+          example: [go, postgres]
+        published:
+          type: boolean
+          default: false
+          description: true sets published_at to now. false leaves it a draft.
+
+    UpdatePostRequest:
+      type: object
+      description: Every field is optional. A field that isn't sent keeps its value.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Changing it also regenerates the slug
+          example: Hello again
+        body:
+          type: string
+          minLength: 1
+          description: Markdown
+        tags:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server.
+          items: { type: string, minLength: 1, maxLength: 30 }
+        published:
+          type: boolean
+          description: >-
+            true publishes a draft now, and keeps the date of a post that is
+            already published. false makes it a draft again.
+
+    PostList:
+      type: object
+      required: [posts, total]
+      properties:
+        posts:
+          type: array
+          description: Summaries without the body
+          items:
+            $ref: '#/components/schemas/PostSummary'
+        total:
+          type: integer
+          description: Number of posts on all pages
+          example: 42
+
   responses:
     BadRequest:
       description: The request body is malformed, or has an unknown field
@@ -229,6 +522,14 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ValidationProblem'
+          example:
+            type: https://github.com/kazmi/blog/blob/main/api/README.md#validation-errors
+            title: Unprocessable Entity
+            status: 422
+            detail: Validation errors
+            errors:
+              - pointer: '#/field_name'
+                detail: must be provided
 
     InvalidCredentials:
       description: Wrong email or password
@@ -260,3 +561,29 @@ components:
             title: Unauthorized
             status: 401
             detail: Invalid or expired authentication token
+
+    Conflict:
+      description: The request conflicts with an existing resource
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: A post with this title already exists
+            instance: /v1/admin/posts
+
+    NotFound:
+      description: The resource doesn't exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: The requested resource could not be found.
+            instance: /v1/admin/posts/0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f

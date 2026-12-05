@@ -55,6 +55,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List posts, drafts included, most recently updated first */
+        get: operations["listAdminPosts"];
+        put?: never;
+        /** Create a post */
+        post: operations["createPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        /** Get a post, drafts included */
+        get: operations["getAdminPost"];
+        put?: never;
+        post?: never;
+        /**
+         * Move a post to the trash
+         * @description The post keeps its published_at, so restoring it brings it back as it was. Trashed posts are hidden from every read.
+         */
+        delete: operations["trashPost"];
+        options?: never;
+        head?: never;
+        /** Update a post. Only the fields sent change. */
+        patch: operations["updatePost"];
+        trace?: never;
+    };
+    "/v1/admin/posts/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a post out of the trash
+         * @description Returns 404 when the post isn't in the trash.
+         */
+        post: operations["restorePost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/posts/{id}/permanent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a post forever
+         * @description Only a post that is already in the trash can be deleted forever.
+         */
+        delete: operations["purgePost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -121,6 +210,101 @@ export interface components {
              */
             created_at: string;
         };
+        PostSummary: {
+            /**
+             * Format: uuid
+             * @example 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The author's user ID
+             * @example 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+             */
+            user_id: string;
+            /** @example Hello, world */
+            title: string;
+            /**
+             * @description Generated from the title. It changes when the title changes.
+             * @example hello-world
+             */
+            slug: string;
+            /**
+             * @example [
+             *       "go",
+             *       "postgres"
+             *     ]
+             */
+            tags: string[];
+            /**
+             * Format: date-time
+             * @description Null while the post is a draft
+             * @example 2026-12-02T09:30:00Z
+             */
+            published_at: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-01T18:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-02T09:30:00Z
+             */
+            updated_at: string;
+        };
+        Post: components["schemas"]["PostSummary"] & {
+            /**
+             * @description Markdown
+             * @example # Hello\n\nMy first post.
+             */
+            body: string;
+        };
+        CreatePostRequest: {
+            /** @example Hello, world */
+            title: string;
+            /**
+             * @description Markdown
+             * @example # Hello\n\nMy first post.
+             */
+            body: string;
+            /**
+             * @description Trimmed and lowercased by the server
+             * @example [
+             *       "go",
+             *       "postgres"
+             *     ]
+             */
+            tags?: string[];
+            /**
+             * @description true sets published_at to now. false leaves it a draft.
+             * @default false
+             */
+            published: boolean;
+        };
+        /** @description Every field is optional. A field that isn't sent keeps its value. */
+        UpdatePostRequest: {
+            /**
+             * @description Changing it also regenerates the slug
+             * @example Hello again
+             */
+            title?: string;
+            /** @description Markdown */
+            body?: string;
+            /** @description Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server. */
+            tags?: string[];
+            /** @description true publishes a draft now, and keeps the date of a post that is already published. false makes it a draft again. */
+            published?: boolean;
+        };
+        PostList: {
+            /** @description Summaries without the body */
+            posts: components["schemas"]["PostSummary"][];
+            /**
+             * @description Number of posts on all pages
+             * @example 42
+             */
+            total: number;
+        };
     };
     responses: {
         /** @description The request body is malformed, or has an unknown field */
@@ -180,6 +364,20 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://github.com/kazmi/blog/blob/main/api/README.md#validation-errors",
+                 *       "title": "Unprocessable Entity",
+                 *       "status": 422,
+                 *       "detail": "Validation errors",
+                 *       "errors": [
+                 *         {
+                 *           "pointer": "#/field_name",
+                 *           "detail": "must be provided"
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["ValidationProblem"];
             };
         };
@@ -220,8 +418,51 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The request conflicts with an existing resource */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Conflict",
+                 *       "status": 409,
+                 *       "detail": "A post with this title already exists",
+                 *       "instance": "/v1/admin/posts"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The resource doesn't exist */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Not Found",
+                 *       "status": 404,
+                 *       "detail": "The requested resource could not be found.",
+                 *       "instance": "/v1/admin/posts/0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
-    parameters: never;
+    parameters: {
+        /** @description The post's ID */
+        PostID: string;
+        /** @description Page number, starting at 1 */
+        Page: number;
+        /** @description Number of posts per page */
+        PageSize: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -305,6 +546,205 @@ export interface operations {
                 };
                 content?: never;
             };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listAdminPosts: {
+        parameters: {
+            query?: {
+                /** @description Page number, starting at 1 */
+                page?: components["parameters"]["Page"];
+                /** @description Number of posts per page */
+                page_size?: components["parameters"]["PageSize"];
+                /** @description true lists the trash instead of the posts that aren't in it */
+                deleted?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of posts. Trashed posts are left out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    createPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description Post created */
+            201: {
+                headers: {
+                    /** @description The URL of the new post */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getAdminPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post, with its body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    trashPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post is in the trash */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    updatePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated post */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationProblem"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    restorePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post is out of the trash */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    purgePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post is deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };

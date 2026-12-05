@@ -165,7 +165,7 @@ func TestPostModelGetByID(t *testing.T) {
 func TestPostModelGetAll(t *testing.T) {
 	posts, author := setupPosts(t)
 
-	got, total, err := posts.GetAll(t.Context(), Pagination{Page: 1, PageSize: 2})
+	got, total, err := posts.GetAll(t.Context(), PostFilter{}, Pagination{Page: 1, PageSize: 2})
 	if err != nil {
 		t.Fatalf("GetAll: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestPostModelGetAll(t *testing.T) {
 		{3, nil, 4},
 	}
 	for _, tt := range tests {
-		got, total, err := posts.GetAll(t.Context(), Pagination{Page: tt.page, PageSize: 2})
+		got, total, err := posts.GetAll(t.Context(), PostFilter{}, Pagination{Page: tt.page, PageSize: 2})
 		if err != nil {
 			t.Fatalf("page %d: %v", tt.page, err)
 		}
@@ -217,6 +217,16 @@ func TestPostModelGetAll(t *testing.T) {
 			t.Errorf("page %d: total = %d, want %d", tt.page, total, tt.wantTotal)
 		}
 	}
+
+	t.Run("trash", func(t *testing.T) {
+		got, total, err := posts.GetAll(t.Context(), PostFilter{Deleted: true}, Pagination{Page: 1, PageSize: 10})
+		if err != nil {
+			t.Fatalf("GetAll: %v", err)
+		}
+		if total != 1 || len(got) != 1 || got[0].Slug != "trashed" {
+			t.Errorf("got %d posts and total %d, want only %q and total 1", len(got), total, "trashed")
+		}
+	})
 }
 
 func TestPostModelUpdate(t *testing.T) {
@@ -264,11 +274,40 @@ func TestPostModelUpdate(t *testing.T) {
 	})
 
 	t.Run("duplicate slug", func(t *testing.T) {
-		clash := *p
-		clash.Slug = "taken"
+		// Re-read: "nil tags" updated the row through a copy, so p.UpdatedAt is stale.
+		fresh, err := posts.GetByID(t.Context(), p.ID)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		fresh.Slug = "taken"
 
-		if err := posts.Update(t.Context(), &clash); !errors.Is(err, ErrDuplicateSlug) {
+		if err := posts.Update(t.Context(), fresh); !errors.Is(err, ErrDuplicateSlug) {
 			t.Errorf("err = %v, want ErrDuplicateSlug", err)
+		}
+	})
+
+	t.Run("stale copy", func(t *testing.T) {
+		stale, err := posts.GetByID(t.Context(), p.ID)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		winner := *stale
+		winner.Body = "saved first"
+		if err := posts.Update(t.Context(), &winner); err != nil {
+			t.Fatalf("first Update: %v", err)
+		}
+
+		stale.Tags = []string{"late"}
+		if err := posts.Update(t.Context(), stale); !errors.Is(err, ErrEditConflict) {
+			t.Errorf("err = %v, want ErrEditConflict", err)
+		}
+
+		got, err := posts.GetByID(t.Context(), p.ID)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		if got.Body != "saved first" {
+			t.Errorf("body = %q, want the first save kept", got.Body)
 		}
 	})
 
@@ -276,8 +315,8 @@ func TestPostModelUpdate(t *testing.T) {
 		missing := newTestPost(author.ID, "missing")
 		missing.ID = uuid.New()
 
-		if err := posts.Update(t.Context(), missing); !errors.Is(err, ErrRecordNotFound) {
-			t.Errorf("err = %v, want ErrRecordNotFound", err)
+		if err := posts.Update(t.Context(), missing); !errors.Is(err, ErrEditConflict) {
+			t.Errorf("err = %v, want ErrEditConflict", err)
 		}
 	})
 }
@@ -298,7 +337,7 @@ func TestPostModelTrashRestorePurge(t *testing.T) {
 		{"purge a live post", func() error { return posts.Purge(t.Context(), p.ID) }, ErrRecordNotFound},
 		{"restore a live post", func() error { return posts.Restore(t.Context(), p.ID) }, ErrRecordNotFound},
 		{"trash", func() error { return posts.Trash(t.Context(), p.ID) }, nil},
-		{"update a trashed post", func() error { return posts.Update(t.Context(), p) }, ErrRecordNotFound},
+		{"update a trashed post", func() error { return posts.Update(t.Context(), p) }, ErrEditConflict},
 		{"hidden from GetByID", func() error { _, err := posts.GetByID(t.Context(), p.ID); return err }, ErrRecordNotFound},
 		{"hidden from GetBySlug", func() error { _, err := posts.GetBySlug(t.Context(), "hello"); return err }, ErrRecordNotFound},
 		{"trash again", func() error { return posts.Trash(t.Context(), p.ID) }, ErrRecordNotFound},
@@ -312,5 +351,59 @@ func TestPostModelTrashRestorePurge(t *testing.T) {
 		if err := s.do(); !errors.Is(err, s.want) {
 			t.Fatalf("%s: err = %v, want %v", s.name, err, s.want)
 		}
+	}
+}
+
+func TestNormalizeTags(t *testing.T) {
+	tests := []struct {
+		name string
+		in   []string
+		want []string
+	}{
+		{"nil becomes empty", nil, []string{}},
+		{"empty stays empty", []string{}, []string{}},
+		{"trims spaces", []string{" go ", "\tsql\n"}, []string{"go", "sql"}},
+		{"lowercases", []string{"Go", "POSTGRES"}, []string{"go", "postgres"}},
+		{"keeps order", []string{"b", "a"}, []string{"b", "a"}},
+		{"blank becomes empty string", []string{"   "}, []string{""}},
+		{"keeps duplicates for the validator", []string{"Go", " go"}, []string{"go", "go"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NormalizeTags(tt.in)
+
+			if got == nil {
+				t.Fatal("got nil, want a non-nil slice")
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSlugify(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"Hello, World!", "hello-world"},
+		{"Go 1.27 Released", "go-1-27-released"},
+		{"  --Trim me--  ", "trim-me"},
+		{"Multiple   spaces", "multiple-spaces"},
+		{"already-a-slug", "already-a-slug"},
+		{"你好", "你好"},
+		{"Привет, мир", "привет-мир"},
+		{"Café Crème", "café-crème"},
+		{"🚀🚀", "post"},
+		{"", "post"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			if got := Slugify(tt.in); got != tt.want {
+				t.Errorf("Slugify(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
 	}
 }

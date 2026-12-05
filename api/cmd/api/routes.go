@@ -26,6 +26,14 @@ func (app *application) routes() http.Handler {
 	router.Group(func(r chi.Router) {
 		r.Use(app.requireAuthentication)
 		r.Get("/v1/me", app.meHandler)
+
+		r.Post("/v1/admin/posts", app.createPostHandler)
+		r.Get("/v1/admin/posts/{id}", app.showPostHandler)
+		r.Patch("/v1/admin/posts/{id}", app.updatePostHandler)
+		r.Get("/v1/admin/posts", app.listPostsHandler)
+		r.Delete("/v1/admin/posts/{id}", app.trashPostHandler)
+		r.Post("/v1/admin/posts/{id}/restore", app.restorePostHandler)
+		r.Delete("/v1/admin/posts/{id}/permanent", app.purgePostHandler)
 	})
 
 	router.Post("/v1/auth/login", app.loginHandler)
