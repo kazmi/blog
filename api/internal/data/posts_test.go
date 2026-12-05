@@ -353,6 +353,9 @@ func TestSlugify(t *testing.T) {
 		{"  --Trim me--  ", "trim-me"},
 		{"Multiple   spaces", "multiple-spaces"},
 		{"already-a-slug", "already-a-slug"},
+		{"你好", "你好"},
+		{"Привет, мир", "привет-мир"},
+		{"Café Crème", "café-crème"},
 		{"🚀🚀", "post"},
 		{"", "post"},
 	}

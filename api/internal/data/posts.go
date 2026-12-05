@@ -15,7 +15,7 @@ import (
 
 var (
 	ErrDuplicateSlug = errors.New("duplicate slug")
-	nonSlugRX        = regexp.MustCompile(`[^a-z0-9]+`)
+	nonSlugRX        = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
 
 type Post struct {
