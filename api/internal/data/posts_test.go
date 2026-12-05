@@ -194,7 +194,7 @@ func TestPostModelGetAll(t *testing.T) {
 	}{
 		{1, []string{"three", "draft"}, 4},
 		{2, []string{"two", "one"}, 4},
-		{3, nil, 0},
+		{3, nil, 4},
 	}
 	for _, tt := range tests {
 		got, total, err := posts.GetAll(t.Context(), Pagination{Page: tt.page, PageSize: 2})

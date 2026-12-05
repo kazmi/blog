@@ -108,8 +108,14 @@ func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, e
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
+	var total int
+	err := m.db.QueryRow(ctx, `SELECT count(*) FROM posts WHERE deleted_at IS NULL`).Scan(&total)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	query := `
-		SELECT count(*) OVER(), id, user_id, title, slug, tags, published_at, created_at, updated_at
+		SELECT id, user_id, title, slug, tags, published_at, created_at, updated_at
 		FROM posts
 		WHERE deleted_at IS NULL
 		ORDER BY updated_at DESC, id DESC
@@ -121,14 +127,12 @@ func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, e
 	}
 	defer rows.Close()
 
-	total := 0
 	posts := []*Post{}
 
 	for rows.Next() {
 		var p Post
 
 		err := rows.Scan(
-			&total,
 			&p.ID,
 			&p.UserID,
 			&p.Title,
