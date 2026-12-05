@@ -144,6 +144,9 @@ func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, e
 
 		posts = append(posts, &p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
 
 	return posts, total, nil
 }
