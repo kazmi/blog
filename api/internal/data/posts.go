@@ -33,6 +33,10 @@ type PostModel struct {
 }
 
 func (m PostModel) Insert(ctx context.Context, p *Post) error {
+	if p.Tags == nil {
+		p.Tags = []string{}
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
@@ -156,6 +160,10 @@ func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, e
 }
 
 func (m PostModel) Update(ctx context.Context, p *Post) error {
+	if p.Tags == nil {
+		p.Tags = []string{}
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 

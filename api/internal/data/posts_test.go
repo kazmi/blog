@@ -43,6 +43,7 @@ func TestPostModelInsertAndGetBySlug(t *testing.T) {
 	}{
 		{"with tags", []string{"go", "sql"}},
 		{"without tags", []string{}},
+		{"nil tags", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -247,6 +248,18 @@ func TestPostModelUpdate(t *testing.T) {
 		}
 		if got.Title != "Hello again" || !slices.Equal(got.Tags, []string{"updated"}) {
 			t.Errorf("got title %q and tags %v", got.Title, got.Tags)
+		}
+	})
+
+	t.Run("nil tags", func(t *testing.T) {
+		clear := *p
+		clear.Tags = nil
+
+		if err := posts.Update(t.Context(), &clear); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if clear.Tags == nil || len(clear.Tags) != 0 {
+			t.Errorf("Tags = %#v, want an empty, non-nil slice", clear.Tags)
 		}
 	})
 
