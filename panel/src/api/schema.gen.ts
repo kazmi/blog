@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a post */
+        post: operations["createPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -120,6 +137,78 @@ export interface components {
              * @example 2026-12-02T09:30:00Z
              */
             created_at: string;
+        };
+        PostSummary: {
+            /**
+             * Format: uuid
+             * @example 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The author's user ID
+             * @example 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+             */
+            user_id: string;
+            /** @example Hello, world */
+            title: string;
+            /**
+             * @description Generated from the title. It changes when the title changes.
+             * @example hello-world
+             */
+            slug: string;
+            /**
+             * @example [
+             *       "go",
+             *       "postgres"
+             *     ]
+             */
+            tags: string[];
+            /**
+             * Format: date-time
+             * @description Null while the post is a draft
+             * @example 2026-12-02T09:30:00Z
+             */
+            published_at: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-01T18:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-02T09:30:00Z
+             */
+            updated_at: string;
+        };
+        Post: components["schemas"]["PostSummary"] & {
+            /**
+             * @description Markdown
+             * @example # Hello\n\nMy first post.
+             */
+            body: string;
+        };
+        CreatePostRequest: {
+            /** @example Hello, world */
+            title: string;
+            /**
+             * @description Markdown
+             * @example # Hello\n\nMy first post.
+             */
+            body: string;
+            /**
+             * @description Trimmed and lowercased by the server
+             * @example [
+             *       "go",
+             *       "postgres"
+             *     ]
+             */
+            tags?: string[];
+            /**
+             * @description true sets published_at to now. false leaves it a draft.
+             * @default false
+             */
+            published: boolean;
         };
     };
     responses: {
@@ -220,6 +309,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The request conflicts with an existing resource */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "about:blank",
+                 *       "title": "Conflict",
+                 *       "status": 409,
+                 *       "detail": "A post with this title already exists",
+                 *       "instance": "/v1/admin/posts"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: never;
     requestBodies: never;
@@ -305,6 +412,38 @@ export interface operations {
                 };
                 content?: never;
             };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    createPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description Post created */
+            201: {
+                headers: {
+                    /** @description The URL of the new post */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["InvalidCredentials"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationProblem"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };
