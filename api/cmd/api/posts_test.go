@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazmi/blog/api/internal/data"
@@ -186,6 +187,183 @@ func TestShowPostErrors(t *testing.T) {
 
 			if res.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d: %s", res.Code, tt.wantStatus, res.Body.String())
+			}
+		})
+	}
+}
+
+func TestUpdatePost(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token, err := app.accessTokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	past := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	// publishState is what published_at should be after the request.
+	type publishState int
+
+	const (
+		draft     publishState = iota + 1 // null
+		kept                              // still past
+		published                         // set to a new date
+	)
+
+	tests := []struct {
+		name          string
+		title         string
+		published     bool
+		tags          []string
+		payload       string
+		wantTitle     string
+		wantSlug      string
+		wantBody      string
+		wantTags      []string
+		wantPublished publishState
+	}{
+		{"title, slug and tags", "Old title", false, nil, `{"title":"New Title","tags":[" Go "]}`,
+			"New Title", "new-title", "x", []string{"go"}, draft},
+		{"body only keeps the rest", "Keep me", false, []string{"a"}, `{"body":"new body"}`,
+			"Keep me", "keep-me", "new body", []string{"a"}, draft},
+		{"empty tags remove them", "Clear tags", false, []string{"a"}, `{"tags":[]}`,
+			"Clear tags", "clear-tags", "x", []string{}, draft},
+		{"publish a draft", "To publish", false, nil, `{"published":true}`,
+			"To publish", "to-publish", "x", []string{}, published},
+		{"publish again keeps the date", "Already out", true, nil, `{"published":true}`,
+			"Already out", "already-out", "x", []string{}, kept},
+		{"unpublish", "Pull back", true, nil, `{"published":false}`,
+			"Pull back", "pull-back", "x", []string{}, draft},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			post := &data.Post{UserID: user.ID, Title: tt.title, Slug: data.Slugify(tt.title), Body: "x", Tags: tt.tags}
+			if tt.published {
+				post.PublishedAt = &past
+			}
+			if err := app.models.Posts.Insert(t.Context(), post); err != nil {
+				t.Fatalf("insert post: %v", err)
+			}
+
+			req := httptest.NewRequest(http.MethodPatch, "/v1/admin/posts/"+post.ID.String(), strings.NewReader(tt.payload))
+			req.Header.Set("Authorization", "Bearer "+token)
+			res := httptest.NewRecorder()
+			app.routes().ServeHTTP(res, req)
+
+			if res.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200: %s", res.Code, res.Body.String())
+			}
+
+			var body struct {
+				Title       string     `json:"title"`
+				Slug        string     `json:"slug"`
+				Body        string     `json:"body"`
+				Tags        []string   `json:"tags"`
+				PublishedAt *time.Time `json:"published_at"`
+			}
+			if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+
+			if body.Title != tt.wantTitle || body.Slug != tt.wantSlug || body.Body != tt.wantBody {
+				t.Errorf("title, slug, body = %q, %q, %q, want %q, %q, %q",
+					body.Title, body.Slug, body.Body, tt.wantTitle, tt.wantSlug, tt.wantBody)
+			}
+			if !slices.Equal(body.Tags, tt.wantTags) {
+				t.Errorf("tags = %q, want %q", body.Tags, tt.wantTags)
+			}
+
+			switch tt.wantPublished {
+			case draft:
+				if body.PublishedAt != nil {
+					t.Errorf("published_at = %v, want null", body.PublishedAt)
+				}
+			case kept:
+				if body.PublishedAt == nil || !body.PublishedAt.Equal(past) {
+					t.Errorf("published_at = %v, want %v", body.PublishedAt, past)
+				}
+			case published:
+				if body.PublishedAt == nil || body.PublishedAt.Equal(past) {
+					t.Errorf("published_at = %v, want a new date", body.PublishedAt)
+				}
+			default:
+				t.Fatalf("wantPublished not set")
+			}
+		})
+	}
+}
+
+func TestUpdatePostErrors(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token, err := app.accessTokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	insert := func(title string) *data.Post {
+		p := &data.Post{UserID: user.ID, Title: title, Slug: data.Slugify(title), Body: "x"}
+		if err := app.models.Posts.Insert(t.Context(), p); err != nil {
+			t.Fatalf("insert post: %v", err)
+		}
+		return p
+	}
+
+	post := insert("Mine")
+	insert("Taken")
+	trashed := insert("Trashed")
+	if err := app.models.Posts.Trash(t.Context(), trashed.ID); err != nil {
+		t.Fatalf("trash post: %v", err)
+	}
+
+	id := post.ID.String()
+
+	tests := []struct {
+		name        string
+		token       string
+		id          string
+		payload     string
+		wantStatus  int
+		wantPointer string
+	}{
+		{"no token", "", id, `{"body":"y"}`, http.StatusUnauthorized, ""},
+		{"not a UUID", token, "abc", `{"body":"y"}`, http.StatusNotFound, ""},
+		{"unknown ID", token, uuid.NewString(), `{"body":"y"}`, http.StatusNotFound, ""},
+		{"in the trash", token, trashed.ID.String(), `{"body":"y"}`, http.StatusNotFound, ""},
+		{"malformed JSON", token, id, `{"body":`, http.StatusBadRequest, ""},
+		{"unknown field", token, id, `{"slug":"custom"}`, http.StatusBadRequest, ""},
+		{"duplicate title", token, id, `{"title":"Taken"}`, http.StatusConflict, ""},
+		{"blank title", token, id, `{"title":"  "}`, http.StatusUnprocessableEntity, "#/title"},
+		{"blank body", token, id, `{"body":""}`, http.StatusUnprocessableEntity, "#/body"},
+		{"duplicate tags", token, id, `{"tags":["Go"," go"]}`, http.StatusUnprocessableEntity, "#/tags"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPatch, "/v1/admin/posts/"+tt.id, strings.NewReader(tt.payload))
+			if tt.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tt.token)
+			}
+			res := httptest.NewRecorder()
+			app.routes().ServeHTTP(res, req)
+
+			if res.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", res.Code, tt.wantStatus, res.Body.String())
+			}
+			if tt.wantPointer == "" {
+				return
+			}
+
+			var body struct {
+				Errors []validationError `json:"errors"`
+			}
+			if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if !slices.ContainsFunc(body.Errors, func(e validationError) bool { return e.Pointer == tt.wantPointer }) {
+				t.Errorf("errors = %+v, want one with pointer %q", body.Errors, tt.wantPointer)
 			}
 		})
 	}

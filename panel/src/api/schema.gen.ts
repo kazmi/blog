@@ -89,7 +89,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update a post. Only the fields sent change. */
+        patch: operations["updatePost"];
         trace?: never;
     };
 }
@@ -229,6 +230,20 @@ export interface components {
              * @default false
              */
             published: boolean;
+        };
+        /** @description Every field is optional. A field that isn't sent keeps its value. */
+        UpdatePostRequest: {
+            /**
+             * @description Changing it also regenerates the slug
+             * @example Hello again
+             */
+            title?: string;
+            /** @description Markdown */
+            body?: string;
+            /** @description Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server. */
+            tags?: string[];
+            /** @description true publishes a draft now, and keeps the date of a post that is already published. false makes it a draft again. */
+            published?: boolean;
         };
     };
     responses: {
@@ -526,6 +541,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    updatePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The post's ID */
+                id: components["parameters"]["PostID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated post */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationProblem"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };

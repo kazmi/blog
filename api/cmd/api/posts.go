@@ -105,3 +105,89 @@ func (app *application) showPostHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 }
+
+func (app *application) updatePostHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := app.readIDParam(r)
+	if err != nil {
+		app.notFoundResponse(w, r)
+		return
+	}
+
+	var input struct {
+		Title     *string  `json:"title"`
+		Body      *string  `json:"body"`
+		Tags      []string `json:"tags"`
+		Published *bool    `json:"published"`
+	}
+
+	if !app.readJSONOrFail(w, r, &input) {
+		return
+	}
+
+	post, err := app.models.Posts.GetByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, data.ErrRecordNotFound) {
+			app.notFoundResponse(w, r)
+			return
+		}
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	v := validator.New()
+
+	if input.Title != nil {
+		v.Check(strings.TrimSpace(*input.Title) != "", "title", "must be provided")
+		v.Check(utf8.RuneCountInString(*input.Title) <= 200, "title", "must not be more than 200 characters")
+		post.Title = *input.Title
+		post.Slug = data.Slugify(post.Title)
+	}
+	if input.Body != nil {
+		v.Check(strings.TrimSpace(*input.Body) != "", "body", "must be provided")
+		post.Body = *input.Body
+	}
+	if input.Tags != nil {
+		tags := data.NormalizeTags(input.Tags)
+		v.Check(len(tags) <= 10, "tags", "must not contain more than 10 tags")
+		seen := make(map[string]bool, len(tags))
+		for _, t := range tags {
+			v.Check(t != "", "tags", "must not contain empty tags")
+			v.Check(utf8.RuneCountInString(t) <= 30, "tags", "must not contain tags longer than 30 characters")
+			v.Check(!seen[t], "tags", "must not contain duplicates")
+			seen[t] = true
+		}
+		post.Tags = tags
+	}
+	if input.Published != nil {
+		switch {
+		case *input.Published && post.PublishedAt == nil:
+			now := time.Now()
+			post.PublishedAt = &now
+		case !*input.Published:
+			post.PublishedAt = nil
+		}
+	}
+
+	if !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	err = app.models.Posts.Update(r.Context(), post)
+	if err != nil {
+		switch {
+		case errors.Is(err, data.ErrRecordNotFound):
+			app.notFoundResponse(w, r)
+		case errors.Is(err, data.ErrDuplicateSlug):
+			app.conflictResponse(w, r, "A post with this title already exists")
+		default:
+			app.serverErrorResponse(w, r, err)
+		}
+		return
+	}
+
+	err = app.writeJSON(w, http.StatusOK, post, nil)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+	}
+}

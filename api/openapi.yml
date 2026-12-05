@@ -154,6 +154,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
+    patch:
+      summary: Update a post. Only the fields sent change.
+      operationId: "updatePost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+      responses:
+        '200':
+          description: The updated post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
 
 components:
   securitySchemes:
@@ -326,6 +351,32 @@ components:
           type: boolean
           default: false
           description: true sets published_at to now. false leaves it a draft.
+
+    UpdatePostRequest:
+      type: object
+      description: Every field is optional. A field that isn't sent keeps its value.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Changing it also regenerates the slug
+          example: Hello again
+        body:
+          type: string
+          minLength: 1
+          description: Markdown
+        tags:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server.
+          items: { type: string, minLength: 1, maxLength: 30 }
+        published:
+          type: boolean
+          description: >-
+            true publishes a draft now, and keeps the date of a post that is
+            already published. false makes it a draft again.
 
   responses:
     BadRequest:
