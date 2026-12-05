@@ -269,6 +269,20 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                /**
+                 * @example {
+                 *       "type": "https://github.com/kazmi/blog/blob/main/api/README.md#validation-errors",
+                 *       "title": "Unprocessable Entity",
+                 *       "status": 422,
+                 *       "detail": "Validation errors",
+                 *       "errors": [
+                 *         {
+                 *           "pointer": "#/field_name",
+                 *           "detail": "must be provided"
+                 *         }
+                 *       ]
+                 *     }
+                 */
                 "application/problem+json": components["schemas"]["ValidationProblem"];
             };
         };
