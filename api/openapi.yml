@@ -112,6 +112,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
+        - in: query
+          name: deleted
+          required: false
+          description: true lists the trash instead of the posts that aren't in it
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: One page of posts. Trashed posts are left out.

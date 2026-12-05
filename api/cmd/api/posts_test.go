@@ -398,11 +398,14 @@ func TestListPosts(t *testing.T) {
 		name      string
 		query     string
 		wantSlugs []string
+		wantTotal int
 	}{
-		{"defaults", "", []string{"third", "draft", "first"}},
-		{"first page", "?page=1&page_size=2", []string{"third", "draft"}},
-		{"second page", "?page=2&page_size=2", []string{"first"}},
-		{"past the end", "?page=3&page_size=2", []string{}},
+		{"defaults", "", []string{"third", "draft", "first"}, 3},
+		{"first page", "?page=1&page_size=2", []string{"third", "draft"}, 3},
+		{"second page", "?page=2&page_size=2", []string{"first"}, 3},
+		{"past the end", "?page=3&page_size=2", []string{}, 3},
+		{"trash", "?deleted=true", []string{"trashed"}, 1},
+		{"not the trash", "?deleted=false", []string{"third", "draft", "first"}, 3},
 	}
 
 	for _, tt := range tests {
@@ -442,8 +445,8 @@ func TestListPosts(t *testing.T) {
 			if !slices.Equal(slugs, tt.wantSlugs) {
 				t.Errorf("slugs = %q, want %q", slugs, tt.wantSlugs)
 			}
-			if total != 3 {
-				t.Errorf("total = %d, want 3 (trashed post left out)", total)
+			if total != tt.wantTotal {
+				t.Errorf("total = %d, want %d", total, tt.wantTotal)
 			}
 		})
 	}
@@ -471,6 +474,7 @@ func TestListPostsErrors(t *testing.T) {
 		{"page size not a number", token, "?page_size=abc", http.StatusUnprocessableEntity, "#/page_size"},
 		{"page size zero", token, "?page_size=0", http.StatusUnprocessableEntity, "#/page_size"},
 		{"page size too big", token, "?page_size=101", http.StatusUnprocessableEntity, "#/page_size"},
+		{"deleted not a boolean", token, "?deleted=maybe", http.StatusUnprocessableEntity, "#/deleted"},
 	}
 
 	for _, tt := range tests {

@@ -112,12 +112,19 @@ func (m PostModel) GetByID(ctx context.Context, id uuid.UUID) (*Post, error) {
 	return &p, nil
 }
 
-func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, error) {
+type PostFilter struct {
+	Deleted bool
+}
+
+func (m PostModel) GetAll(ctx context.Context, filter PostFilter, page Pagination) ([]*Post, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
 	var total int
-	err := m.db.QueryRow(ctx, `SELECT count(*) FROM posts WHERE deleted_at IS NULL`).Scan(&total)
+	err := m.db.QueryRow(ctx,
+		`SELECT count(*) FROM posts WHERE (deleted_at IS NOT NULL) = $1`,
+		filter.Deleted,
+	).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -125,11 +132,11 @@ func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, e
 	query := `
 		SELECT id, user_id, title, slug, tags, published_at, created_at, updated_at
 		FROM posts
-		WHERE deleted_at IS NULL
+		WHERE (deleted_at IS NOT NULL) = $1
 		ORDER BY updated_at DESC, id DESC
-		LIMIT $1 OFFSET $2`
+		LIMIT $2 OFFSET $3`
 
-	rows, err := m.db.Query(ctx, query, page.limit(), page.offset())
+	rows, err := m.db.Query(ctx, query, filter.Deleted, page.limit(), page.offset())
 	if err != nil {
 		return nil, 0, err
 	}

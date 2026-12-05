@@ -165,7 +165,7 @@ func TestPostModelGetByID(t *testing.T) {
 func TestPostModelGetAll(t *testing.T) {
 	posts, author := setupPosts(t)
 
-	got, total, err := posts.GetAll(t.Context(), Pagination{Page: 1, PageSize: 2})
+	got, total, err := posts.GetAll(t.Context(), PostFilter{}, Pagination{Page: 1, PageSize: 2})
 	if err != nil {
 		t.Fatalf("GetAll: %v", err)
 	}
@@ -198,7 +198,7 @@ func TestPostModelGetAll(t *testing.T) {
 		{3, nil, 4},
 	}
 	for _, tt := range tests {
-		got, total, err := posts.GetAll(t.Context(), Pagination{Page: tt.page, PageSize: 2})
+		got, total, err := posts.GetAll(t.Context(), PostFilter{}, Pagination{Page: tt.page, PageSize: 2})
 		if err != nil {
 			t.Fatalf("page %d: %v", tt.page, err)
 		}
@@ -217,6 +217,16 @@ func TestPostModelGetAll(t *testing.T) {
 			t.Errorf("page %d: total = %d, want %d", tt.page, total, tt.wantTotal)
 		}
 	}
+
+	t.Run("trash", func(t *testing.T) {
+		got, total, err := posts.GetAll(t.Context(), PostFilter{Deleted: true}, Pagination{Page: 1, PageSize: 10})
+		if err != nil {
+			t.Fatalf("GetAll: %v", err)
+		}
+		if total != 1 || len(got) != 1 || got[0].Slug != "trashed" {
+			t.Errorf("got %d posts and total %d, want only %q and total 1", len(got), total, "trashed")
+		}
+	})
 }
 
 func TestPostModelUpdate(t *testing.T) {

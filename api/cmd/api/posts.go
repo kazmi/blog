@@ -201,12 +201,16 @@ func (app *application) listPostsHandler(w http.ResponseWriter, r *http.Request)
 		PageSize: app.readInt(qs, "page_size", 20, v),
 	}
 
+	filter := data.PostFilter{
+		Deleted: app.readBool(qs, "deleted", false, v),
+	}
+
 	if data.ValidatePagination(v, page); !v.Valid() {
 		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}
 
-	posts, total, err := app.models.Posts.GetAll(r.Context(), page)
+	posts, total, err := app.models.Posts.GetAll(r.Context(), filter, page)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return

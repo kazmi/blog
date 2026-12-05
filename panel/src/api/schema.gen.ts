@@ -557,6 +557,8 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 /** @description Number of posts per page */
                 page_size?: components["parameters"]["PageSize"];
+                /** @description true lists the trash instead of the posts that aren't in it */
+                deleted?: boolean;
             };
             header?: never;
             path?: never;
