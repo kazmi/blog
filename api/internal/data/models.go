@@ -13,11 +13,13 @@ var (
 type Models struct {
 	Users         UserModel
 	RefreshTokens RefreshTokenModel
+	Posts         PostModel
 }
 
 func NewModels(db *pgxpool.Pool) Models {
 	return Models{
 		Users:         UserModel{db: db},
 		RefreshTokens: RefreshTokenModel{db: db},
+		Posts:         PostModel{db: db},
 	}
 }
