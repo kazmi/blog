@@ -161,6 +161,63 @@ func TestPostModelGetByID(t *testing.T) {
 	})
 }
 
+func TestPostModelGetAll(t *testing.T) {
+	posts, author := setupPosts(t)
+
+	got, total, err := posts.GetAll(t.Context(), Pagination{Page: 1, PageSize: 2})
+	if err != nil {
+		t.Fatalf("GetAll: %v", err)
+	}
+	if got == nil || len(got) != 0 || total != 0 {
+		t.Errorf("empty table: got %#v and total %d, want an empty, non-nil slice and 0", got, total)
+	}
+
+	for _, slug := range []string{"one", "two", "draft", "three", "trashed"} {
+		p := newTestPost(author.ID, slug)
+		if slug == "draft" {
+			p.PublishedAt = nil
+		}
+		if err := posts.Insert(t.Context(), p); err != nil {
+			t.Fatalf("Insert %s: %v", slug, err)
+		}
+		if slug == "trashed" {
+			if err := posts.Trash(t.Context(), p.ID); err != nil {
+				t.Fatalf("Trash: %v", err)
+			}
+		}
+	}
+
+	tests := []struct {
+		page      int
+		want      []string
+		wantTotal int
+	}{
+		{1, []string{"three", "draft"}, 4},
+		{2, []string{"two", "one"}, 4},
+		{3, nil, 0},
+	}
+	for _, tt := range tests {
+		got, total, err := posts.GetAll(t.Context(), Pagination{Page: tt.page, PageSize: 2})
+		if err != nil {
+			t.Fatalf("page %d: %v", tt.page, err)
+		}
+
+		var slugs []string
+		for _, p := range got {
+			slugs = append(slugs, p.Slug)
+			if p.Body != "" {
+				t.Errorf("page %d, %s: Body = %q, want it left out", tt.page, p.Slug, p.Body)
+			}
+		}
+		if !slices.Equal(slugs, tt.want) {
+			t.Errorf("page %d: slugs = %v, want %v", tt.page, slugs, tt.want)
+		}
+		if total != tt.wantTotal {
+			t.Errorf("page %d: total = %d, want %d", tt.page, total, tt.wantTotal)
+		}
+	}
+}
+
 func TestPostModelUpdate(t *testing.T) {
 	posts, author := setupPosts(t)
 

@@ -104,6 +104,50 @@ func (m PostModel) GetByID(ctx context.Context, id uuid.UUID) (*Post, error) {
 	return &p, nil
 }
 
+func (m PostModel) GetAll(ctx context.Context, page Pagination) ([]*Post, int, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT count(*) OVER(), id, user_id, title, slug, tags, published_at, created_at, updated_at
+		FROM posts
+		WHERE deleted_at IS NULL
+		ORDER BY updated_at DESC, id DESC
+		LIMIT $1 OFFSET $2`
+
+	rows, err := m.db.Query(ctx, query, page.limit(), page.offset())
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	total := 0
+	posts := []*Post{}
+
+	for rows.Next() {
+		var p Post
+
+		err := rows.Scan(
+			&total,
+			&p.ID,
+			&p.UserID,
+			&p.Title,
+			&p.Slug,
+			&p.Tags,
+			&p.PublishedAt,
+			&p.CreatedAt,
+			&p.UpdatedAt,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		posts = append(posts, &p)
+	}
+
+	return posts, total, nil
+}
+
 func (m PostModel) Update(ctx context.Context, p *Post) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
