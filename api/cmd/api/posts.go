@@ -176,8 +176,8 @@ func (app *application) updatePostHandler(w http.ResponseWriter, r *http.Request
 	err = app.models.Posts.Update(r.Context(), post)
 	if err != nil {
 		switch {
-		case errors.Is(err, data.ErrRecordNotFound):
-			app.notFoundResponse(w, r)
+		case errors.Is(err, data.ErrEditConflict):
+			app.conflictResponse(w, r, "The post was changed by another request; reload it and try again")
 		case errors.Is(err, data.ErrDuplicateSlug):
 			app.conflictResponse(w, r, "A post with this title already exists")
 		default:

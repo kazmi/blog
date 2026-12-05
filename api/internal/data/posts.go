@@ -15,6 +15,7 @@ import (
 
 var (
 	ErrDuplicateSlug = errors.New("duplicate slug")
+	ErrEditConflict  = errors.New("edit conflict")
 	nonSlugRX        = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
 
@@ -173,17 +174,17 @@ func (m PostModel) Update(ctx context.Context, p *Post) error {
 	query := `
 		UPDATE posts
 		SET title = $1, slug = $2, body = $3, tags = $4, published_at = $5, updated_at = now()
-		WHERE id = $6 AND deleted_at IS NULL
+		WHERE id = $6 AND deleted_at IS NULL AND updated_at = $7
 		RETURNING updated_at`
 
 	args := []any{
-		p.Title, p.Slug, p.Body, p.Tags, p.PublishedAt, p.ID,
+		p.Title, p.Slug, p.Body, p.Tags, p.PublishedAt, p.ID, p.UpdatedAt,
 	}
 
 	err := m.db.QueryRow(ctx, query, args...).Scan(&p.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrRecordNotFound
+			return ErrEditConflict
 		}
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 			return ErrDuplicateSlug
