@@ -30,6 +30,7 @@ func (app *application) routes() http.Handler {
 		r.Post("/v1/admin/posts", app.createPostHandler)
 		r.Get("/v1/admin/posts/{id}", app.showPostHandler)
 		r.Patch("/v1/admin/posts/{id}", app.updatePostHandler)
+		r.Get("/v1/admin/posts", app.listPostsHandler)
 	})
 
 	router.Post("/v1/auth/login", app.loginHandler)

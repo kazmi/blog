@@ -104,6 +104,25 @@ paths:
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /v1/admin/posts:
+    get:
+      summary: List posts, drafts included, most recently updated first
+      operationId: "listAdminPosts"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of posts. Trashed posts are left out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostList'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
     post:
       summary: Create a post
       operationId: "createPost"
@@ -198,6 +217,20 @@ components:
         type: string
         format: uuid
         example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+
+    Page:
+      in: query
+      name: page
+      required: false
+      description: Page number, starting at 1
+      schema: { type: integer, minimum: 1, maximum: 10000000, default: 1 }
+
+    PageSize:
+      in: query
+      name: page_size
+      required: false
+      description: Number of posts per page
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
 
   schemas:
     Problem:
@@ -377,6 +410,20 @@ components:
           description: >-
             true publishes a draft now, and keeps the date of a post that is
             already published. false makes it a draft again.
+
+    PostList:
+      type: object
+      required: [posts, total]
+      properties:
+        posts:
+          type: array
+          description: Summaries without the body
+          items:
+            $ref: '#/components/schemas/PostSummary'
+        total:
+          type: integer
+          description: Number of posts on all pages
+          example: 42
 
   responses:
     BadRequest:

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -343,6 +344,138 @@ func TestUpdatePostErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPatch, "/v1/admin/posts/"+tt.id, strings.NewReader(tt.payload))
+			if tt.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tt.token)
+			}
+			res := httptest.NewRecorder()
+			app.routes().ServeHTTP(res, req)
+
+			if res.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", res.Code, tt.wantStatus, res.Body.String())
+			}
+			if tt.wantPointer == "" {
+				return
+			}
+
+			var body struct {
+				Errors []validationError `json:"errors"`
+			}
+			if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if !slices.ContainsFunc(body.Errors, func(e validationError) bool { return e.Pointer == tt.wantPointer }) {
+				t.Errorf("errors = %+v, want one with pointer %q", body.Errors, tt.wantPointer)
+			}
+		})
+	}
+}
+
+func TestListPosts(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token, err := app.accessTokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	now := time.Now()
+	for _, title := range []string{"First", "Draft", "Third", "Trashed"} {
+		p := &data.Post{UserID: user.ID, Title: title, Slug: data.Slugify(title), Body: "x"}
+		if title != "Draft" {
+			p.PublishedAt = &now
+		}
+		if err := app.models.Posts.Insert(t.Context(), p); err != nil {
+			t.Fatalf("insert post: %v", err)
+		}
+		if title == "Trashed" {
+			if err := app.models.Posts.Trash(t.Context(), p.ID); err != nil {
+				t.Fatalf("trash post: %v", err)
+			}
+		}
+	}
+
+	tests := []struct {
+		name      string
+		query     string
+		wantSlugs []string
+	}{
+		{"defaults", "", []string{"third", "draft", "first"}},
+		{"first page", "?page=1&page_size=2", []string{"third", "draft"}},
+		{"second page", "?page=2&page_size=2", []string{"first"}},
+		{"past the end", "?page=3&page_size=2", []string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/v1/admin/posts"+tt.query, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			res := httptest.NewRecorder()
+			app.routes().ServeHTTP(res, req)
+
+			if res.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200: %s", res.Code, res.Body.String())
+			}
+
+			// Decode into a map: encoding/json matches struct fields case-insensitively,
+			// so a struct would accept "Total" where the spec says "total".
+			var raw map[string]json.RawMessage
+			if err := json.NewDecoder(res.Body).Decode(&raw); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+
+			var posts []map[string]any
+			if err := json.Unmarshal(raw["posts"], &posts); err != nil {
+				t.Fatalf("decode posts: %v", err)
+			}
+			var total int
+			if err := json.Unmarshal(raw["total"], &total); err != nil {
+				t.Fatalf(`decode "total": %v (keys: %v)`, err, slices.Sorted(maps.Keys(raw)))
+			}
+
+			slugs := []string{}
+			for _, p := range posts {
+				slugs = append(slugs, p["slug"].(string))
+				if _, ok := p["body"]; ok {
+					t.Errorf("post %v has a body, want summaries only", p["slug"])
+				}
+			}
+			if !slices.Equal(slugs, tt.wantSlugs) {
+				t.Errorf("slugs = %q, want %q", slugs, tt.wantSlugs)
+			}
+			if total != 3 {
+				t.Errorf("total = %d, want 3 (trashed post left out)", total)
+			}
+		})
+	}
+}
+
+func TestListPostsErrors(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	token, err := app.accessTokens.Create(user.ID.String())
+	if err != nil {
+		t.Fatalf("create token: %v", err)
+	}
+
+	tests := []struct {
+		name        string
+		token       string
+		query       string
+		wantStatus  int
+		wantPointer string
+	}{
+		{"no token", "", "", http.StatusUnauthorized, ""},
+		{"page not a number", token, "?page=abc", http.StatusUnprocessableEntity, "#/page"},
+		{"page zero", token, "?page=0", http.StatusUnprocessableEntity, "#/page"},
+		{"page too big", token, "?page=10000001", http.StatusUnprocessableEntity, "#/page"},
+		{"page size not a number", token, "?page_size=abc", http.StatusUnprocessableEntity, "#/page_size"},
+		{"page size zero", token, "?page_size=0", http.StatusUnprocessableEntity, "#/page_size"},
+		{"page size too big", token, "?page_size=101", http.StatusUnprocessableEntity, "#/page_size"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/v1/admin/posts"+tt.query, nil)
 			if tt.token != "" {
 				req.Header.Set("Authorization", "Bearer "+tt.token)
 			}

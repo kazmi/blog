@@ -62,7 +62,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List posts, drafts included, most recently updated first */
+        get: operations["listAdminPosts"];
         put?: never;
         /** Create a post */
         post: operations["createPost"];
@@ -245,6 +246,15 @@ export interface components {
             /** @description true publishes a draft now, and keeps the date of a post that is already published. false makes it a draft again. */
             published?: boolean;
         };
+        PostList: {
+            /** @description Summaries without the body */
+            posts: components["schemas"]["PostSummary"][];
+            /**
+             * @description Number of posts on all pages
+             * @example 42
+             */
+            total: number;
+        };
     };
     responses: {
         /** @description The request body is malformed, or has an unknown field */
@@ -398,6 +408,10 @@ export interface components {
     parameters: {
         /** @description The post's ID */
         PostID: string;
+        /** @description Page number, starting at 1 */
+        Page: number;
+        /** @description Number of posts per page */
+        PageSize: number;
     };
     requestBodies: never;
     headers: never;
@@ -482,6 +496,35 @@ export interface operations {
                 };
                 content?: never;
             };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listAdminPosts: {
+        parameters: {
+            query?: {
+                /** @description Page number, starting at 1 */
+                page?: components["parameters"]["Page"];
+                /** @description Number of posts per page */
+                page_size?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of posts. Trashed posts are left out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationProblem"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };
