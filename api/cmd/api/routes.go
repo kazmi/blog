@@ -26,6 +26,8 @@ func (app *application) routes() http.Handler {
 	router.Group(func(r chi.Router) {
 		r.Use(app.requireAuthentication)
 		r.Get("/v1/me", app.meHandler)
+
+		r.Post("/v1/admin/posts", app.createPostHandler)
 	})
 
 	router.Post("/v1/auth/login", app.loginHandler)

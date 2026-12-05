@@ -3,6 +3,8 @@ package data
 import (
 	"context"
 	"errors"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +15,7 @@ import (
 
 var (
 	ErrDuplicateSlug = errors.New("duplicate slug")
+	nonSlugRX        = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
 type Post struct {
@@ -239,4 +242,24 @@ func (m PostModel) Purge(ctx context.Context, id uuid.UUID) error {
 	}
 
 	return nil
+}
+
+// NormalizeTags trims and lowercases tags so "Go " and "go" count as the same tag.
+func NormalizeTags(tags []string) []string {
+	out := make([]string, 0, len(tags))
+	for _, t := range tags {
+		out = append(out, strings.ToLower(strings.TrimSpace(t)))
+	}
+	return out
+}
+
+func Slugify(title string) string {
+	s := strings.ToLower(title)
+	s = nonSlugRX.ReplaceAllString(s, "-")
+	s = strings.Trim(s, "-")
+
+	if s == "" {
+		return "post"
+	}
+	return s
 }

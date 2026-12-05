@@ -19,6 +19,8 @@ info:
 tags:
   - name: Auth
     description: Sign in, sign out and refresh token
+  - name: Posts
+    description: Manage Posts
 
 paths:
   /v1/auth/login:
@@ -98,6 +100,38 @@ paths:
                 (HttpOnly, SameSite=Strict, Path=/v1/auth, Max-Age=-1).
               schema:
                 type: string
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/admin/posts:
+    post:
+      summary: Create a post
+      operationId: "createPost"
+      tags: [Posts]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Post created
+          headers:
+            Location:
+              description: The URL of the new post
+              schema:
+                type: string
+                example: /v1/admin/posts/0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationProblem' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
@@ -186,6 +220,82 @@ components:
           format: date-time
           example: '2026-12-02T09:30:00Z'
 
+    PostSummary:
+      type: object
+      required: [id, user_id, title, slug, tags, published_at, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+        user_id:
+          type: string
+          format: uuid
+          description: The author's user ID
+          example: 0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f
+        title:
+          type: string
+          example: Hello, world
+        slug:
+          type: string
+          description: Generated from the title. It changes when the title changes.
+          example: hello-world
+        tags:
+          type: array
+          items: { type: string }
+          example: [go, postgres]
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null while the post is a draft
+          example: '2026-12-02T09:30:00Z'
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-12-01T18:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-12-02T09:30:00Z'
+
+    Post:
+      allOf:
+        - $ref: '#/components/schemas/PostSummary'
+        - type: object
+          required: [body]
+          properties:
+            body:
+              type: string
+              description: Markdown
+              example: '# Hello\n\nMy first post.'
+
+    CreatePostRequest:
+      type: object
+      required: [title, body]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Hello, world
+        body:
+          type: string
+          minLength: 1
+          description: Markdown
+          example: '# Hello\n\nMy first post.'
+        tags:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Trimmed and lowercased by the server
+          items: { type: string, minLength: 1, maxLength: 30 }
+          example: [go, postgres]
+        published:
+          type: boolean
+          default: false
+          description: true sets published_at to now. false leaves it a draft.
+
   responses:
     BadRequest:
       description: The request body is malformed, or has an unknown field
@@ -260,3 +370,16 @@ components:
             title: Unauthorized
             status: 401
             detail: Invalid or expired authentication token
+
+    Conflict:
+      description: The request conflicts with an existing resource
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: A post with this title already exists
+            instance: /v1/admin/posts

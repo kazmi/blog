@@ -314,3 +314,54 @@ func TestPostModelTrashRestorePurge(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeTags(t *testing.T) {
+	tests := []struct {
+		name string
+		in   []string
+		want []string
+	}{
+		{"nil becomes empty", nil, []string{}},
+		{"empty stays empty", []string{}, []string{}},
+		{"trims spaces", []string{" go ", "\tsql\n"}, []string{"go", "sql"}},
+		{"lowercases", []string{"Go", "POSTGRES"}, []string{"go", "postgres"}},
+		{"keeps order", []string{"b", "a"}, []string{"b", "a"}},
+		{"blank becomes empty string", []string{"   "}, []string{""}},
+		{"keeps duplicates for the validator", []string{"Go", " go"}, []string{"go", "go"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NormalizeTags(tt.in)
+
+			if got == nil {
+				t.Fatal("got nil, want a non-nil slice")
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSlugify(t *testing.T) {
+	tests := []struct {
+		in, want string
+	}{
+		{"Hello, World!", "hello-world"},
+		{"Go 1.27 Released", "go-1-27-released"},
+		{"  --Trim me--  ", "trim-me"},
+		{"Multiple   spaces", "multiple-spaces"},
+		{"already-a-slug", "already-a-slug"},
+		{"🚀🚀", "post"},
+		{"", "post"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			if got := Slugify(tt.in); got != tt.want {
+				t.Errorf("Slugify(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}

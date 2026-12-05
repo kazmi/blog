@@ -187,3 +187,13 @@ func (app *application) rateLimitExceededResponse(w http.ResponseWriter, r *http
 		Instance: r.URL.Path,
 	})
 }
+
+func (app *application) conflictResponse(w http.ResponseWriter, r *http.Request, detail string) {
+	app.errorResponse(w, r, problemDetails{
+		Type:     "about:blank",
+		Title:    http.StatusText(http.StatusConflict),
+		Status:   http.StatusConflict,
+		Detail:   detail,
+		Instance: r.URL.Path,
+	})
+}
