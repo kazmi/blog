@@ -17,6 +17,8 @@ export const Route = createFileRoute('/_authenticated/posts/')({
   component: RouteComponent,
 })
 
+const pageSize = 20
+
 function RouteComponent() {
   return (
     <>
@@ -55,10 +57,11 @@ function RouteComponent() {
 
 function PostsList() {
   const { page = 1 } = Route.useSearch()
+  const navigate = Route.useNavigate()
 
   const { data } = useSuspenseQuery({
     queryKey: ['posts', 'list', { page }],
-    queryFn: () => listPosts({ page, pageSize: 20 }),
+    queryFn: () => listPosts({ page, pageSize }),
   })
 
   return (
@@ -67,6 +70,11 @@ function PostsList() {
       data={data.posts}
       label="Blog posts"
       rowHeader="title"
+      pagination={{ pageIndex: page - 1, pageSize }}
+      rowCount={data.total}
+      onPaginationChange={(next) =>
+        navigate({ search: { page: next.pageIndex + 1 } })
+      }
     />
   )
 }

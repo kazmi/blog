@@ -91,4 +91,45 @@ describe('blog posts page', () => {
       expect.anything(),
     )
   })
+
+  it('moves between pages', async () => {
+    setToken('abc')
+    const posts = Array.from({ length: 20 }, (_, i) => post(i + 1))
+    fetchMocker.mockResponse(JSON.stringify({ posts, total: 45 }))
+    const user = userEvent.setup()
+    const router = renderApp('/posts')
+
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
+    expect(router.state.location.search).toEqual({ page: 2 })
+    expect(fetchMocker).toHaveBeenLastCalledWith(
+      '/v1/admin/posts?page=2&page_size=20',
+      expect.anything(),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(router.state.location.search).toEqual({ page: 1 })
+
+    // Browser Back returns to page 2.
+    router.history.back()
+
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
+  })
+
+  it('disables Next on the last page', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ posts: [post(41)], total: 41 }),
+    )
+    renderApp('/posts?page=3')
+
+    expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
 })

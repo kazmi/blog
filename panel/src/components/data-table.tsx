@@ -1,4 +1,10 @@
-import { useTable, type ColumnDef, type RowData } from '@tanstack/react-table'
+import {
+  functionalUpdate,
+  useTable,
+  type ColumnDef,
+  type PaginationState,
+  type RowData,
+} from '@tanstack/react-table'
 
 import {
   Table,
@@ -10,12 +16,16 @@ import {
 } from '@/components/ui/table'
 
 import { features, type DataTableFeatures } from './data-table-features'
+import { Button } from '@/components/ui/button'
 
 interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<DataTableFeatures, TData>[]
   data: TData[]
   label: string
   rowHeader: string
+  pagination: PaginationState
+  rowCount: number
+  onPaginationChange: (pagination: PaginationState) => void
 }
 
 export function DataTable<TData extends RowData>({
@@ -23,11 +33,19 @@ export function DataTable<TData extends RowData>({
   data,
   label,
   rowHeader,
+  pagination,
+  rowCount,
+  onPaginationChange,
 }: DataTableProps<TData>) {
   const table = useTable({
     features,
     data,
     columns,
+    manualPagination: true,
+    rowCount,
+    state: { pagination },
+    onPaginationChange: (updater) =>
+      onPaginationChange(functionalUpdate(updater, pagination)),
   })
 
   return (
@@ -58,6 +76,27 @@ export function DataTable<TData extends RowData>({
           ))}
         </TableBody>
       </Table>
+      <div className="flex items-center justify-end gap-2 border-t px-3 py-2 text-xs">
+        <span>
+          Page {pagination.pageIndex + 1} of {Math.max(table.getPageCount(), 1)}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          isDisabled={!table.getCanPreviousPage()}
+          onPress={() => table.previousPage()}
+        >
+          Previous
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          isDisabled={!table.getCanNextPage()}
+          onPress={() => table.nextPage()}
+        >
+          Next
+        </Button>
+      </div>
     </div>
   )
 }
