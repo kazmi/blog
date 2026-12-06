@@ -5,7 +5,7 @@ import {
   QueryErrorResetBoundary,
   useSuspenseQuery,
 } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { columns } from './-columns'
@@ -16,8 +16,6 @@ export const Route = createFileRoute('/_authenticated/posts/')({
     postsSearchSchema.parse(search),
   component: RouteComponent,
 })
-
-const pageSize = 20
 
 function RouteComponent() {
   return (
@@ -56,13 +54,24 @@ function RouteComponent() {
 }
 
 function PostsList() {
-  const { page = 1 } = Route.useSearch()
+  const { page = 1, page_size: pageSize = 20 } = Route.useSearch()
   const navigate = Route.useNavigate()
 
   const { data } = useSuspenseQuery({
-    queryKey: ['posts', 'list', { page }],
+    queryKey: ['posts', 'list', { page, pageSize }],
     queryFn: () => listPosts({ page, pageSize }),
   })
+
+  const pageCount = Math.max(Math.ceil(data.total / pageSize), 1)
+  if (page > pageCount) {
+    return (
+      <Navigate
+        from={Route.fullPath}
+        search={(prev) => ({ ...prev, page: pageCount })}
+        replace
+      />
+    )
+  }
 
   return (
     <DataTable
@@ -73,7 +82,12 @@ function PostsList() {
       pagination={{ pageIndex: page - 1, pageSize }}
       rowCount={data.total}
       onPaginationChange={(next) =>
-        navigate({ search: { page: next.pageIndex + 1 } })
+        navigate({
+          search: {
+            page: next.pageIndex + 1,
+            page_size: postsSearchSchema.shape.page_size.parse(next.pageSize),
+          },
+        })
       }
     />
   )

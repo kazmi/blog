@@ -105,7 +105,7 @@ describe('blog posts page', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
-    expect(router.state.location.search).toEqual({ page: 2 })
+    expect(router.state.location.search).toEqual({ page: 2, page_size: 20 })
     expect(fetchMocker).toHaveBeenLastCalledWith(
       '/v1/admin/posts?page=2&page_size=20',
       expect.anything(),
@@ -114,7 +114,7 @@ describe('blog posts page', () => {
     await user.click(screen.getByRole('button', { name: 'Previous' }))
 
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
-    expect(router.state.location.search).toEqual({ page: 1 })
+    expect(router.state.location.search).toEqual({ page: 1, page_size: 20 })
 
     // Browser Back returns to page 2.
     router.history.back()
@@ -131,5 +131,46 @@ describe('blog posts page', () => {
 
     expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('changes the page size', async () => {
+    setToken('abc')
+    const posts = Array.from({ length: 20 }, (_, i) => post(i + 1))
+    fetchMocker.mockResponse(JSON.stringify({ posts, total: 45 }))
+    const user = userEvent.setup()
+    const router = renderApp('/posts')
+
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Rows per page' }),
+      '50',
+    )
+
+    expect(await screen.findByText('Page 1 of 1')).toBeInTheDocument()
+    expect(router.state.location.search).toEqual({ page: 1, page_size: 50 })
+    expect(fetchMocker).toHaveBeenLastCalledWith(
+      '/v1/admin/posts?page=1&page_size=50',
+      expect.anything(),
+    )
+  })
+
+  it('falls back to 20 rows for an unknown page size', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [post(1)], total: 1 }))
+    renderApp('/posts?page_size=7')
+
+    expect(await screen.findByText('Post 1')).toBeInTheDocument()
+    expect(fetchMocker).toHaveBeenCalledWith(
+      '/v1/admin/posts?page=1&page_size=20',
+      expect.anything(),
+    )
+  })
+
+  it('sends a page past the end to the last page', async () => {
+    setToken('abc')
+    fetchMocker.mockResponse(JSON.stringify({ posts: [post(41)], total: 41 }))
+    const router = renderApp('/posts?page=9')
+
+    expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
+    expect(router.state.location.search).toEqual({ page: 3 })
   })
 })

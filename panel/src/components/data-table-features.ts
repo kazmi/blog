@@ -10,3 +10,5 @@ export const features = tableFeatures({
 })
 
 export type DataTableFeatures = typeof features
+
+export const pageSizeOptions = [10, 20, 50, 100] as const

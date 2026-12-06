@@ -15,7 +15,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
-import { features, type DataTableFeatures } from './data-table-features'
+import {
+  features,
+  pageSizeOptions,
+  type DataTableFeatures,
+} from './data-table-features'
 import { Button } from '@/components/ui/button'
 
 interface DataTableProps<TData extends RowData> {
@@ -77,6 +81,20 @@ export function DataTable<TData extends RowData>({
         </TableBody>
       </Table>
       <div className="flex items-center justify-end gap-2 border-t px-3 py-2 text-xs">
+        <label className="mr-auto flex items-center gap-2">
+          Rows per page
+          <select
+            value={pagination.pageSize}
+            onChange={(event) => table.setPageSize(Number(event.target.value))}
+            className="border bg-transparent px-1 py-0.5"
+          >
+            {pageSizeOptions.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
         <span>
           Page {pagination.pageIndex + 1} of {Math.max(table.getPageCount(), 1)}
         </span>
