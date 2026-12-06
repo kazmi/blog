@@ -1,4 +1,5 @@
 import { listPosts } from '@/api/listPosts'
+import { DataTable } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
 import {
   QueryErrorResetBoundary,
@@ -7,6 +8,7 @@ import {
 import { createFileRoute } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
+import { columns } from './-columns'
 
 export const Route = createFileRoute('/_authenticated/posts/')({
   component: RouteComponent,
@@ -55,10 +57,11 @@ function PostsList() {
   })
 
   return (
-    <ul>
-      {data.posts.map((post) => (
-        <li key={post.id}>{post.title}</li>
-      ))}
-    </ul>
+    <DataTable
+      columns={columns}
+      data={data.posts}
+      label="Blog posts"
+      rowHeader="title"
+    />
   )
 }
