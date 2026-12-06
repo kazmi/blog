@@ -9,8 +9,11 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { columns } from './-columns'
+import { postsSearchSchema } from '@/schemas/posts'
 
 export const Route = createFileRoute('/_authenticated/posts/')({
+  validateSearch: (search: Record<string, unknown>) =>
+    postsSearchSchema.parse(search),
   component: RouteComponent,
 })
 
@@ -51,9 +54,11 @@ function RouteComponent() {
 }
 
 function PostsList() {
+  const { page = 1 } = Route.useSearch()
+
   const { data } = useSuspenseQuery({
-    queryKey: ['posts', 'list'],
-    queryFn: () => listPosts({ page: 1, pageSize: 20 }),
+    queryKey: ['posts', 'list', { page }],
+    queryFn: () => listPosts({ page, pageSize: 20 }),
   })
 
   return (

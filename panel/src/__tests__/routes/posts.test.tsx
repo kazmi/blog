@@ -65,4 +65,30 @@ describe('blog posts page', () => {
 
     expect(await screen.findByText('Post 1')).toBeInTheDocument()
   })
+
+  it('loads the page from the URL', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ posts: [post(21)], total: 21 }),
+    )
+    renderApp('/posts?page=2')
+
+    expect(await screen.findByText('Post 21')).toBeInTheDocument()
+    expect(fetchMocker).toHaveBeenCalledWith(
+      '/v1/admin/posts?page=2&page_size=20',
+      expect.anything(),
+    )
+  })
+
+  it('falls back to the first page for a bad page number', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [post(1)], total: 1 }))
+    renderApp('/posts?page=abc')
+
+    expect(await screen.findByText('Post 1')).toBeInTheDocument()
+    expect(fetchMocker).toHaveBeenCalledWith(
+      '/v1/admin/posts?page=1&page_size=20',
+      expect.anything(),
+    )
+  })
 })
