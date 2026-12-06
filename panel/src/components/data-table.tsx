@@ -80,8 +80,8 @@ export function DataTable<TData extends RowData>({
           ))}
         </TableBody>
       </Table>
-      <div className="flex items-center justify-end gap-2 border-t px-3 py-2 text-xs">
-        <label className="mr-auto flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2 text-xs">
+        <label className="mr-auto flex items-center gap-2 whitespace-nowrap">
           Rows per page
           <select
             value={pagination.pageSize}
@@ -95,25 +95,28 @@ export function DataTable<TData extends RowData>({
             ))}
           </select>
         </label>
-        <span>
-          Page {pagination.pageIndex + 1} of {Math.max(table.getPageCount(), 1)}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          isDisabled={!table.getCanPreviousPage()}
-          onPress={() => table.previousPage()}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          isDisabled={!table.getCanNextPage()}
-          onPress={() => table.nextPage()}
-        >
-          Next
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className="whitespace-nowrap">
+            Page {pagination.pageIndex + 1} of{' '}
+            {Math.max(table.getPageCount(), 1)}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            isDisabled={!table.getCanPreviousPage()}
+            onPress={() => table.previousPage()}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            isDisabled={!table.getCanNextPage()}
+            onPress={() => table.nextPage()}
+          >
+            Next
+          </Button>
+        </div>
       </div>
     </div>
   )
