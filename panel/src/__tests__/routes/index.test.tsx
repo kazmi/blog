@@ -17,6 +17,7 @@ async function signIn() {
       created_at: '2026-01-01T00:00:00Z',
     }),
   )
+  fetchMocker.mockResponseOnce(JSON.stringify({ posts: [], total: 0 }))
   const user = userEvent.setup()
   renderApp('/login')
 
@@ -27,12 +28,20 @@ async function signIn() {
   return user
 }
 
-describe('dashboard', () => {
+describe('app shell', () => {
   it('sends a signed-out visitor to the login page', async () => {
     renderApp('/')
 
     expect(
       await screen.findByRole('button', { name: 'Sign in' }),
+    ).toBeInTheDocument()
+  })
+
+  it('sends a signed-in user from / to the blog posts page', async () => {
+    await signIn()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Blog posts' }),
     ).toBeInTheDocument()
   })
 
@@ -67,11 +76,11 @@ describe('dashboard', () => {
     expect(getToken()).toBeNull()
   })
 
-  it('marks the dashboard link as the current page', async () => {
+  it('marks the blog posts link as the current page', async () => {
     await signIn()
 
     expect(
-      await screen.findByRole('link', { name: 'Dashboard' }),
+      await screen.findByRole('link', { name: 'Blog posts' }),
     ).toHaveAttribute('aria-current', 'page')
   })
 

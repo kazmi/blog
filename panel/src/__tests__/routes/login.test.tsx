@@ -29,7 +29,7 @@ describe('login', () => {
     expect(screen.queryByText('Enter your password')).not.toBeInTheDocument()
   })
 
-  it('signs in and shows the dashboard', async () => {
+  it('signs in and shows the blog posts page', async () => {
     fetchMocker.mockResponseOnce(
       JSON.stringify({ token: 'abc', expires_in: 900 }),
     )
@@ -41,6 +41,7 @@ describe('login', () => {
         created_at: '2026-01-01T00:00:00Z',
       }),
     )
+    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [], total: 0 }))
     const user = userEvent.setup()
     renderApp('/login')
 
@@ -49,6 +50,9 @@ describe('login', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByText('Signed in as Sam')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Blog posts' }),
+    ).toBeInTheDocument()
   })
 
   it('shows the API message when the credentials are wrong', async () => {
