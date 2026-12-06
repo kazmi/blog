@@ -17,6 +17,7 @@ async function signIn() {
       created_at: '2026-01-01T00:00:00Z',
     }),
   )
+  fetchMocker.mockResponseOnce(JSON.stringify({ posts: [], total: 0 }))
   const user = userEvent.setup()
   renderApp('/login')
 
