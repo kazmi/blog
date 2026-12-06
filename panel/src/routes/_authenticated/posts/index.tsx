@@ -18,6 +18,8 @@ export const Route = createFileRoute('/_authenticated/posts/')({
 })
 
 function RouteComponent() {
+  const { page, page_size } = Route.useSearch()
+
   return (
     <>
       <h1 className="mb-4 text-3xl font-bold">Blog posts</h1>
@@ -26,6 +28,7 @@ function RouteComponent() {
         {({ reset }) => (
           <ErrorBoundary
             onReset={reset}
+            resetKeys={[page, page_size]}
             fallbackRender={({ error, resetErrorBoundary }) => (
               <div role="alert" className="flex items-center gap-3">
                 <p>

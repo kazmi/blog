@@ -173,4 +173,28 @@ describe('blog posts page', () => {
     expect(await screen.findByText('Page 3 of 3')).toBeInTheDocument()
     expect(router.state.location.search).toEqual({ page: 3 })
   })
+
+  it('clears the error when going back to a working page', async () => {
+    setToken('abc')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const page1 = JSON.stringify({
+      posts: Array.from({ length: 20 }, (_, i) => post(i + 1)),
+      total: 45,
+    })
+    fetchMocker.mockResponse(page1) // any refetch of page 1
+    fetchMocker.mockResponseOnce(page1) // first load
+    fetchMocker.mockResponseOnce(serverError, { status: 500 }) // page 2 fails
+    const user = userEvent.setup()
+    const router = renderApp('/posts')
+
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The server encountered a problem',
+    )
+
+    router.history.back()
+
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
