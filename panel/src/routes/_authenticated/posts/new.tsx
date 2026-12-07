@@ -23,9 +23,9 @@ function RouteComponent() {
   const navigate = useNavigate()
   const mutation = useMutation({
     mutationFn: createPost,
-    onSuccess: async () => {
+    onSuccess: async (post) => {
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
-      await navigate({ to: '/posts' })
+      await navigate({ to: '/posts/$id', params: { id: post.id } })
     },
   })
 
