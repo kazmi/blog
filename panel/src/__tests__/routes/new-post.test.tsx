@@ -69,7 +69,12 @@ describe('create post page', () => {
     await user.click(await screen.findByRole('button', { name: 'Create post' }))
 
     expect(await screen.findByText('Enter a title')).toBeInTheDocument()
-    expect(screen.getByText('Write the post')).toBeInTheDocument()
+    expect(screen.getByLabelText('Title')).toHaveAccessibleDescription(
+      'Enter a title',
+    )
+    expect(screen.getByLabelText('Body')).toHaveAccessibleDescription(
+      'Write the post',
+    )
     expect(fetchMocker).not.toHaveBeenCalled()
   })
 

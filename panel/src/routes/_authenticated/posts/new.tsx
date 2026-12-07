@@ -121,17 +121,19 @@ function RouteComponent() {
                 <Input
                   id="title"
                   aria-invalid={!!errors.title}
-                  aria-describedby={errors.title ? 'title-error' : undefined}
+                  aria-describedby="title-help"
                   {...register('title')}
                 />
 
                 <div className="flex justify-between gap-2">
                   {errors.title ? (
-                    <FieldError id="title-error">
+                    <FieldError id="title-help">
                       {errors.title?.message}
                     </FieldError>
                   ) : (
-                    <FieldDescription>Up to 200 characters.</FieldDescription>
+                    <FieldDescription id="title-help">
+                      Up to 200 characters.
+                    </FieldDescription>
                   )}
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {title.length} / 200
@@ -167,7 +169,7 @@ function RouteComponent() {
                 {...register('body')}
               />
               {errors.body ? (
-                <FieldError id="body-error">{errors.body?.message}</FieldError>
+                <FieldError id="body-help">{errors.body?.message}</FieldError>
               ) : (
                 <FieldDescription id="body-help">
                   Markdown is supported.
