@@ -10,6 +10,7 @@ import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { columns } from './-columns'
 import { postsSearchSchema } from '@/schemas/posts'
+import { RouterLinkButton } from '@/components/router-link-button'
 
 export const Route = createFileRoute('/_authenticated/posts/')({
   validateSearch: (search: Record<string, unknown>) =>
@@ -22,7 +23,12 @@ function RouteComponent() {
 
   return (
     <>
-      <h1 className="mb-4 text-3xl font-bold">Blog posts</h1>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Blog posts</h1>
+        <RouterLinkButton to="/posts/new" size="sm">
+          Create post
+        </RouterLinkButton>
+      </div>
 
       <QueryErrorResetBoundary>
         {({ reset }) => (
