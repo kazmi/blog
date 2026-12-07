@@ -1,5 +1,6 @@
 import { getPost } from '@/api/getPost'
 import { RouterBreadcrumbLink } from '@/components/router-breadcrumb-link'
+import { RouterLinkButton } from '@/components/router-link-button'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -8,6 +9,7 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { ArrowLeftIcon } from '@phosphor-icons/react'
 import {
   QueryErrorResetBoundary,
   useSuspenseQuery,
@@ -82,7 +84,39 @@ function PostDetail() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <h1 className="text-3xl font-bold">{post.title}</h1>
+      <div className="flex items-start gap-3 border-b pb-4">
+        <RouterLinkButton
+          to="/posts"
+          variant="outline"
+          size="icon-sm"
+          className="mt-1"
+          aria-label="Back to the blog posts"
+        >
+          <ArrowLeftIcon />
+        </RouterLinkButton>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3">
+            <h1 className="min-w-0 text-2xl font-bold">{post.title}</h1>
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-1.5 py-0.5 text-xs font-medium ${
+                post.published_at
+                  ? 'border-green-600/40 bg-green-50 text-green-700'
+                  : 'border-border bg-muted text-muted-foreground'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-current"
+              />
+              {post.published_at ? 'Published' : 'Draft'}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            ID: <span className="font-mono break-all">{post.id}</span>
+          </p>
+        </div>
+      </div>
     </>
   )
 }

@@ -36,6 +36,12 @@ describe('post detail page', () => {
       within(breadcrumb).getByRole('link', { name: 'Blog posts' }),
     ).toHaveAttribute('href', '/posts')
     expect(within(breadcrumb).getByText('hello-world')).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('link', { name: 'Back to the blog posts' }),
+    ).toHaveAttribute('href', '/posts')
+    expect(screen.getByText('Draft')).toBeInTheDocument()
+    expect(screen.getByText(post.id)).toBeInTheDocument()
   })
 
   it('shows "Post not found" and links back to the list', async () => {
