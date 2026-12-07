@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderApp } from '@/test/renderApp'
+import { fetchMocker } from '@/test/fetchMocker'
+import { setToken } from '@/lib/token'
+
+const post = {
+  id: '01a24541-7a9b-7b06-b3a2-9726c2ac9b05',
+  user_id: '01a208ae-af5f-7b26-a665-181ee1a5639d',
+  title: 'Hello, world',
+  slug: 'hello-world',
+  body: '# Hello',
+  tags: ['go'],
+  published_at: null,
+  created_at: '2026-12-05T08:10:48Z',
+  updated_at: '2026-12-05T10:03:19Z',
+}
+
+function problem(status: number, title: string) {
+  return JSON.stringify({ type: 'about:blank', title, status, detail: title })
+}
+
+describe('post detail page', () => {
+  it('shows the post', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify(post))
+    renderApp(`/posts/${post.id}`)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Hello, world' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows "Post not found" and links back to the list', async () => {
+    setToken('abc')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchMocker.mockResponseOnce(problem(404, 'Not Found'), { status: 404 })
+    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [], total: 0 }))
+    const user = userEvent.setup()
+    const router = renderApp(`/posts/${post.id}`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Post not found.',
+    )
+
+    await user.click(screen.getByRole('link', { name: 'Back to blog posts' }))
+    expect(router.state.location.pathname).toBe('/posts')
+  })
+
+  it('shows other errors with Try again', async () => {
+    setToken('abc')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchMocker.mockResponseOnce(problem(500, 'Internal Server Error'), {
+      status: 500,
+    })
+    renderApp(`/posts/${post.id}`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Internal Server Error',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument()
+  })
+})
