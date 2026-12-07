@@ -29,7 +29,7 @@ function problem(status: number, detail: string, errors?: object[]) {
 
 async function fillIn(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText('Title'), 'Hello, world')
-  await user.type(screen.getByLabelText('Body (Markdown)'), '# Hello')
+  await user.type(screen.getByLabelText('Body'), '# Hello')
 }
 
 describe('create post page', () => {
@@ -41,8 +41,8 @@ describe('create post page', () => {
     const router = renderApp('/posts/new')
 
     await user.type(await screen.findByLabelText('Title'), 'Hello, world')
-    await user.type(screen.getByLabelText('Body (Markdown)'), '# Hello')
-    await user.type(screen.getByLabelText('Tags (comma separated)'), 'go, sql')
+    await user.type(screen.getByLabelText('Body'), '# Hello')
+    await user.type(screen.getByLabelText('Tags'), 'go, sql')
     await user.click(screen.getByRole('button', { name: 'Create post' }))
 
     expect(
@@ -102,7 +102,7 @@ describe('create post page', () => {
     renderApp('/posts/new')
 
     await fillIn(user)
-    await user.type(screen.getByLabelText('Tags (comma separated)'), 'go, go')
+    await user.type(screen.getByLabelText('Tags'), 'go, go')
     await user.click(screen.getByRole('button', { name: 'Create post' }))
 
     expect(
