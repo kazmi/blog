@@ -136,7 +136,7 @@ function RouteComponent() {
                     </FieldDescription>
                   )}
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {title.length} / 200
+                    {[...title].length} / 200
                   </span>
                 </div>
               </Field>
