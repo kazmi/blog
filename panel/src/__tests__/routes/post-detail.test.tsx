@@ -90,4 +90,18 @@ describe('post detail page', () => {
 
     expect(screen.getByRole('tabpanel')).toHaveTextContent('# Hello')
   })
+
+  it('renders the Markdown preview', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ ...post, body: '# Hello\n\n<b>bold</b> text' }),
+    )
+    renderApp(`/posts/${post.id}`)
+
+    const preview = await screen.findByRole('tabpanel')
+    expect(
+      within(preview).getByRole('heading', { name: 'Hello' }),
+    ).toBeInTheDocument()
+    expect(within(preview).queryByText('bold')).not.toBeInTheDocument()
+  })
 })

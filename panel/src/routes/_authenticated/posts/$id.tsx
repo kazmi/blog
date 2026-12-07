@@ -20,6 +20,7 @@ import {
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
+import Markdown from 'react-markdown'
 
 export const Route = createFileRoute('/_authenticated/posts/$id')({
   component: RouteComponent,
@@ -168,8 +169,10 @@ function PostDetail() {
               <TabsTrigger id="preview">Preview</TabsTrigger>
               <TabsTrigger id="source">Source</TabsTrigger>
             </TabsList>
-            <TabsContent id="preview" className="whitespace-pre-wrap">
-              {post.body}
+            <TabsContent id="preview">
+              <div className="prose prose-sm max-w-none dark:prose-invert">
+                <Markdown>{post.body}</Markdown>
+              </div>
             </TabsContent>
             <TabsContent id="source">
               <pre className="overflow-x-auto font-mono whitespace-pre-wrap">
