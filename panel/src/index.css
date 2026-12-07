@@ -6,6 +6,8 @@
 @import '@fontsource/lato/700.css';
 @import '@fontsource-variable/spline-sans-mono';
 
+@plugin '@tailwindcss/typography';
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
