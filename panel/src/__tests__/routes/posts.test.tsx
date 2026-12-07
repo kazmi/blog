@@ -197,4 +197,19 @@ describe('blog posts page', () => {
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  it('opens a post from its title', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [post(1)], total: 1 }))
+    fetchMocker.mockResponseOnce(JSON.stringify({ ...post(1), body: '# Hi' }))
+    const user = userEvent.setup()
+    const router = renderApp('/posts')
+
+    await user.click(await screen.findByRole('link', { name: 'Post 1' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Post 1' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/posts/${post(1).id}`)
+  })
 })
