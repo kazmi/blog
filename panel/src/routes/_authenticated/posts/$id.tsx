@@ -1,4 +1,11 @@
 import { getPost } from '@/api/getPost'
+import { RouterBreadcrumbLink } from '@/components/router-breadcrumb-link'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import {
@@ -62,5 +69,20 @@ function PostDetail() {
     queryFn: () => getPost(id),
   })
 
-  return <h1 className="text-3xl font-bold">{post.title}</h1>
+  return (
+    <>
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <RouterBreadcrumbLink to="/posts">Blog posts</RouterBreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbItem>
+            <BreadcrumbPage>{post.slug}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+
+      <h1 className="text-3xl font-bold">{post.title}</h1>
+    </>
+  )
 }

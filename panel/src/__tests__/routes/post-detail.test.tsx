@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/renderApp'
 import { fetchMocker } from '@/test/fetchMocker'
@@ -30,6 +30,12 @@ describe('post detail page', () => {
     expect(
       await screen.findByRole('heading', { name: 'Hello, world' }),
     ).toBeInTheDocument()
+
+    const breadcrumb = screen.getByRole('navigation', { name: 'breadcrumb' })
+    expect(
+      within(breadcrumb).getByRole('link', { name: 'Blog posts' }),
+    ).toHaveAttribute('href', '/posts')
+    expect(within(breadcrumb).getByText('hello-world')).toBeInTheDocument()
   })
 
   it('shows "Post not found" and links back to the list', async () => {
