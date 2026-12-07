@@ -9,8 +9,9 @@ import {
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApiError } from '@/lib/api'
-import { ArrowLeftIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, InfoIcon } from '@phosphor-icons/react'
 import {
   QueryErrorResetBoundary,
   useSuspenseQuery,
@@ -106,6 +107,52 @@ function PostDetail() {
           </p>
         </div>
       </div>
+
+      <Card role="region" aria-labelledby="general-details" className="mt-6">
+        <CardHeader className="border-b">
+          <CardTitle id="general-details" className="flex items-center gap-2">
+            <InfoIcon aria-hidden="true" />
+            General details
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground uppercase">
+                Slug
+              </dt>
+              <dd className="mt-1 font-mono break-all">/{post.slug}</dd>
+            </div>
+
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground uppercase">
+                Status
+              </dt>
+              <dd className="mt-1">
+                <PostStatus publishedAt={post.published_at} />
+              </dd>
+            </div>
+
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground uppercase">
+                Tags
+              </dt>
+              <dd className="mt-1 flex flex-wrap gap-1">
+                {post.tags.length === 0
+                  ? '—'
+                  : post.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-sm border px-1.5 py-0.5"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+              </dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
     </>
   )
 }

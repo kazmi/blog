@@ -40,8 +40,12 @@ describe('post detail page', () => {
     expect(
       screen.getByRole('link', { name: 'Back to the blog posts' }),
     ).toHaveAttribute('href', '/posts')
-    expect(screen.getByText('Draft')).toBeInTheDocument()
+    expect(screen.getAllByText('Draft')).toHaveLength(2)
     expect(screen.getByText(post.id)).toBeInTheDocument()
+
+    const details = screen.getByRole('region', { name: 'General details' })
+    expect(within(details).getByText('/hello-world')).toBeInTheDocument()
+    expect(within(details).getByText('go')).toBeInTheDocument()
   })
 
   it('shows "Post not found" and links back to the list', async () => {
