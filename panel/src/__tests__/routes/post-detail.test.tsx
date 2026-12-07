@@ -79,4 +79,15 @@ describe('post detail page', () => {
       screen.getByRole('button', { name: 'Try again' }),
     ).toBeInTheDocument()
   })
+
+  it('shows the Markdown source', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify(post))
+    const user = userEvent.setup()
+    renderApp(`/posts/${post.id}`)
+
+    await user.click(await screen.findByRole('tab', { name: 'Source' }))
+
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('# Hello')
+  })
 })

@@ -10,8 +10,9 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
-import { ArrowLeftIcon, InfoIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, FileTextIcon, InfoIcon } from '@phosphor-icons/react'
 import {
   QueryErrorResetBoundary,
   useSuspenseQuery,
@@ -151,6 +152,31 @@ function PostDetail() {
               </dd>
             </div>
           </dl>
+        </CardContent>
+      </Card>
+
+      <Card role="region" aria-labelledby="markdown" className="mt-6">
+        <CardHeader className="border-b">
+          <CardTitle id="markdown" className="flex items-center gap-2">
+            <FileTextIcon aria-hidden="true" />
+            Markdown source & preview
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs className="flex-col">
+            <TabsList aria-label="Body view">
+              <TabsTrigger id="preview">Preview</TabsTrigger>
+              <TabsTrigger id="source">Source</TabsTrigger>
+            </TabsList>
+            <TabsContent id="preview" className="whitespace-pre-wrap">
+              {post.body}
+            </TabsContent>
+            <TabsContent id="source">
+              <pre className="overflow-x-auto font-mono whitespace-pre-wrap">
+                {post.body}
+              </pre>
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
     </>
