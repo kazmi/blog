@@ -212,4 +212,15 @@ describe('blog posts page', () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/posts/${post(1).id}`)
   })
+
+  it('opens the create post page', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [], total: 0 }))
+    const user = userEvent.setup()
+    const router = renderApp('/posts')
+
+    await user.click(await screen.findByRole('link', { name: 'Create post' }))
+
+    expect(router.state.location.pathname).toBe('/posts/new')
+  })
 })
