@@ -34,9 +34,9 @@ function RouteComponent() {
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({
+  } = useForm<PostFormValues>({
     resolver: zodResolver(postFormSchema),
-    defaultValues: { title: '', body: '', tags: '', published: false },
+    defaultValues: { title: '', body: '', tags: '', visibility: 'draft' },
   })
 
   async function submit(values: PostFormValues) {
@@ -48,7 +48,7 @@ function RouteComponent() {
           .split(',')
           .map((tag) => tag.trim())
           .filter((tag) => tag !== ''),
-        published: values.published,
+        published: values.visibility === 'published',
       })
     } catch (error) {
       if (!(error instanceof ApiError)) {
@@ -117,10 +117,37 @@ function RouteComponent() {
             <FieldError id="tags-error">{errors.tags?.message}</FieldError>
           </Field>
 
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" {...register('published')} />
-            Published
-          </label>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-xs font-medium">Visibility</legend>
+            <label className="flex items-start gap-2">
+              <input
+                type="radio"
+                value="draft"
+                className="mt-0.5"
+                {...register('visibility')}
+              />
+              <span>
+                <span className="font-medium">Draft</span>
+                <span className="block text-muted-foreground">
+                  Only visible in the console.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2">
+              <input
+                type="radio"
+                value="published"
+                className="mt-0.5"
+                {...register('visibility')}
+              />
+              <span>
+                <span className="font-medium">Published</span>
+                <span className="block text-muted-foreground">
+                  Visible on the blog from the moment you save.
+                </span>
+              </span>
+            </label>
+          </fieldset>
 
           <FieldError>{errors.root?.message}</FieldError>
 

@@ -14,7 +14,7 @@ export const postFormSchema = z.object({
     .max(200, 'Use 200 characters or fewer'),
   body: z.string().refine((s) => s.trim() !== '', 'Write the post'),
   tags: z.string(),
-  published: z.boolean(),
+  visibility: z.enum(['draft', 'published']),
 })
 
 export type PostFormValues = z.infer<typeof postFormSchema>

@@ -129,4 +129,20 @@ describe('create post page', () => {
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Title')).toHaveValue('Hello, world')
   })
+
+  it('publishes the post when Published is chosen', async () => {
+    setToken('abc')
+    fetchMocker.mockResponseOnce(JSON.stringify(post), { status: 201 })
+    fetchMocker.mockResponseOnce(JSON.stringify(post))
+    const user = userEvent.setup()
+    renderApp('/posts/new')
+
+    await fillIn(user)
+    await user.click(screen.getByRole('radio', { name: /Published/ }))
+    await user.click(screen.getByRole('button', { name: 'Create post' }))
+
+    await screen.findByRole('heading', { name: 'Hello, world' })
+    const [, init] = fetchMocker.mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toMatchObject({ published: true })
+  })
 })
