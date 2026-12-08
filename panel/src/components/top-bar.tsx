@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ListIcon } from '@phosphor-icons/react'
 import { getMe } from '@/api/getMe'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 type TopBarProps = {
   isMenuOpen: boolean
@@ -18,6 +18,7 @@ export function TopBar({ isMenuOpen, onMenuPress }: TopBarProps) {
     queryFn: getMe,
     staleTime: Infinity,
   })
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [isSigningOut, setIsSigningOut] = useState(false)
 
@@ -25,6 +26,7 @@ export function TopBar({ isMenuOpen, onMenuPress }: TopBarProps) {
     setIsSigningOut(true)
     await signOut()
     await navigate({ to: '/login' })
+    queryClient.clear()
   }
 
   return (
