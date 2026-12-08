@@ -12,6 +12,12 @@ export function renderApp(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  queryClient.setQueryData(['me'], {
+    id: '01890000-0000-7000-8000-000000000000',
+    display_name: 'Author',
+    email: 'author@example.com',
+    created_at: '2026-01-01T00:00:00Z',
+  })
 
   render(
     <QueryClientProvider client={queryClient}>

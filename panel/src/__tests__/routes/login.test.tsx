@@ -49,7 +49,7 @@ describe('login', () => {
     await user.type(screen.getByLabelText('Password'), 'secret')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByText('Signed in as Sam')).toBeInTheDocument()
+    expect(await screen.findByText('Signed in as Author')).toBeInTheDocument()
     expect(
       await screen.findByRole('heading', { name: 'Blog posts' }),
     ).toBeInTheDocument()
