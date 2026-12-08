@@ -33,17 +33,18 @@ describe('login', () => {
     fetchMocker.mockResponseOnce(
       JSON.stringify({ token: 'abc', expires_in: 900 }),
     )
-    fetchMocker.mockResponseOnce(
-      JSON.stringify({
-        id: '0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f',
-        display_name: 'Sam',
-        email: 'sam@example.com',
-        created_at: '2026-01-01T00:00:00Z',
-      }),
+    fetchMocker.mockResponse((request: Request) =>
+      request.url.endsWith('/v1/me')
+        ? JSON.stringify({
+            id: '0190a3c4-7b2e-7c3d-8a1f-5e6d7c8b9a0f',
+            display_name: 'Sam',
+            email: 'sam@example.com',
+            created_at: '2026-01-01T00:00:00Z',
+          })
+        : JSON.stringify({ posts: [], total: 0 }),
     )
-    fetchMocker.mockResponseOnce(JSON.stringify({ posts: [], total: 0 }))
     const user = userEvent.setup()
-    renderApp('/login')
+    renderApp('/login', { seedUser: false })
 
     await user.type(await screen.findByLabelText('Email'), 'sam@example.com')
     await user.type(screen.getByLabelText('Password'), 'secret')

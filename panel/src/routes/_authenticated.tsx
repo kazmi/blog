@@ -1,12 +1,17 @@
 import { Sidebar } from '@/components/sidebar'
 import { TopBar } from '@/components/top-bar'
-import { getToken } from '@/lib/token'
+import { getToken, refreshToken } from '@/lib/token'
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 
 export const Route = createFileRoute('/_authenticated')({
-  beforeLoad: ({ location }) => {
-    if (!getToken()) {
+  beforeLoad: async ({ location }) => {
+    if (getToken()) {
+      return
+    }
+    try {
+      await refreshToken()
+    } catch {
       throw redirect({ to: '/login', search: { redirect: location.href } })
     }
   },
