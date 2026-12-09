@@ -40,6 +40,10 @@ describe('post detail page', () => {
     expect(
       screen.getByRole('link', { name: 'Back to the blog posts' }),
     ).toHaveAttribute('href', '/posts')
+    expect(screen.getByRole('link', { name: 'Edit post' })).toHaveAttribute(
+      'href',
+      `/posts/${post.id}/edit`,
+    )
     expect(screen.getAllByText('Draft')).toHaveLength(2)
     expect(screen.getByText(post.id)).toBeInTheDocument()
 
