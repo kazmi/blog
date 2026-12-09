@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fetchMocker } from '@/test/fetchMocker'
 import { api, ApiError } from '@/lib/api'
-import { setToken } from '@/lib/token'
+import { getToken, setToken } from '@/lib/token'
 
 fetchMocker.enableMocks()
 
@@ -102,5 +102,64 @@ describe('api', () => {
     await api('/v1/me')
 
     expect(fetchMocker.mock.calls[0][1]?.credentials).toBe('include')
+  })
+
+  it('refreshes an expired token and retries the request once', async () => {
+    setToken('expired')
+    fetchMocker.mockResponseOnce('', { status: 401 })
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ token: 'fresh', expires_in: 900 }),
+    )
+    fetchMocker.mockResponseOnce(JSON.stringify({ display_name: 'Sam' }))
+
+    const data = await api('/v1/me')
+
+    expect(data).toEqual({ display_name: 'Sam' })
+    expect(getToken()).toBe('fresh')
+    const [url, init] = fetchMocker.mock.calls[2]
+    expect(url).toContain('/v1/me')
+    expect((init?.headers as Headers).get('Authorization')).toBe('Bearer fresh')
+  })
+
+  it('signs out and throws the original 401 when the refresh fails', async () => {
+    setToken('expired')
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Invalid or expired authentication token',
+      }),
+      { status: 401 },
+    )
+    fetchMocker.mockResponseOnce('', { status: 401 })
+
+    await expect(api('/v1/me')).rejects.toThrow(
+      'Invalid or expired authentication token',
+    )
+    expect(getToken()).toBeNull()
+    expect(fetchMocker).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the new token when the retried request fails', async () => {
+    setToken('expired')
+    fetchMocker.mockResponseOnce('', { status: 401 })
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({ token: 'fresh', expires_in: 900 }),
+    )
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Not Found',
+        status: 404,
+        detail: 'The requested resource could not be found',
+      }),
+      { status: 404 },
+    )
+
+    await expect(api('/v1/admin/posts/123')).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(getToken()).toBe('fresh')
   })
 })
