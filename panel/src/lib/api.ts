@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { clearToken, getToken, refreshToken } from '@/lib/token'
+import { clearToken, getToken, setToken } from '@/lib/token'
+import type { components } from '@/api/schema.gen'
 
 const baseUrl = import.meta.env.VITE_API_URL ?? ''
 
@@ -76,4 +77,32 @@ export async function api<T>(
   }
 
   return response.json()
+}
+
+type TokenResponse = components['schemas']['TokenResponse']
+
+const tokenResponseSchema: z.ZodType<TokenResponse> = z.object({
+  token: z.string(),
+  expires_in: z.number(),
+})
+
+let refreshing: Promise<string> | null = null
+
+// Uses the httpOnly refresh cookie. Shared so that parallel 401s start only
+// one refresh: refresh tokens are single-use.
+export function refreshToken() {
+  refreshing ??= api<unknown>('/v1/auth/refresh', { method: 'POST' })
+    .then((json) => {
+      const { token } = tokenResponseSchema.parse(json)
+      setToken(token)
+      return token
+    })
+    .finally(() => {
+      refreshing = null
+    })
+  return refreshing
+}
+
+export async function waitForRefresh() {
+  await refreshing?.catch(() => {})
 }

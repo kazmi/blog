@@ -1,6 +1,7 @@
 import { Sidebar } from '@/components/sidebar'
 import { TopBar } from '@/components/top-bar'
-import { getToken, refreshToken } from '@/lib/token'
+import { refreshToken } from '@/lib/api'
+import { getToken } from '@/lib/token'
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 
