@@ -27,3 +27,7 @@ export function refreshToken() {
     })
   return refreshing
 }
+
+export async function waitForRefresh() {
+  await refreshing?.catch(() => {})
+}

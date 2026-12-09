@@ -2,7 +2,7 @@ import { getMe, type Me } from '@/api/getMe'
 import { postLogin } from '@/api/postLogin'
 import { postLogout } from '@/api/postLogout'
 import { AuthContext } from '@/context/authContext'
-import { clearToken, setToken } from '@/lib/token'
+import { clearToken, setToken, waitForRefresh } from '@/lib/token'
 import type { LoginRequest } from '@/schemas/login'
 import { useState, type ReactNode } from 'react'
 
@@ -21,6 +21,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    // Logout must send the newest refresh cookie, and clearToken() must run
+    // after a running refresh has stored its token.
+    await waitForRefresh()
     try {
       await postLogout()
     } catch {
