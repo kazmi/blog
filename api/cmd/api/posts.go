@@ -37,6 +37,7 @@ func (app *application) createPostHandler(w http.ResponseWriter, r *http.Request
 	for _, t := range tags {
 		v.Check(t != "", "tags", "must not contain empty tags")
 		v.Check(utf8.RuneCountInString(t) <= 30, "tags", "must not contain tags longer than 30 characters")
+		v.Check(!strings.Contains(t, ","), "tags", "must not contain commas")
 		v.Check(!seen[t], "tags", "must not contain duplicates")
 		seen[t] = true
 	}
@@ -153,6 +154,7 @@ func (app *application) updatePostHandler(w http.ResponseWriter, r *http.Request
 		for _, t := range tags {
 			v.Check(t != "", "tags", "must not contain empty tags")
 			v.Check(utf8.RuneCountInString(t) <= 30, "tags", "must not contain tags longer than 30 characters")
+			v.Check(!strings.Contains(t, ","), "tags", "must not contain commas")
 			v.Check(!seen[t], "tags", "must not contain duplicates")
 			seen[t] = true
 		}

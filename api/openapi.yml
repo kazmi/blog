@@ -431,8 +431,8 @@ components:
           type: array
           maxItems: 10
           uniqueItems: true
-          description: Trimmed and lowercased by the server
-          items: { type: string, minLength: 1, maxLength: 30 }
+          description: Trimmed and lowercased by the server. Tags must not contain commas.
+          items: { type: string, minLength: 1, maxLength: 30, pattern: '^[^,]*$' }
           example: [go, postgres]
         published:
           type: boolean
@@ -457,8 +457,8 @@ components:
           type: array
           maxItems: 10
           uniqueItems: true
-          description: Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server.
-          items: { type: string, minLength: 1, maxLength: 30 }
+          description: Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server. Tags must not contain commas.
+          items: { type: string, minLength: 1, maxLength: 30, pattern: '^[^,]*$' }
         published:
           type: boolean
           description: >-
