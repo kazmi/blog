@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
 import { ArrowLeftIcon, FileTextIcon, InfoIcon } from '@phosphor-icons/react'
+import { PencilSimpleIcon } from '@phosphor-icons/react'
 import {
   QueryErrorResetBoundary,
   useSuspenseQuery,
@@ -108,6 +109,16 @@ function PostDetail() {
             ID: <span className="font-mono break-all">{post.id}</span>
           </p>
         </div>
+
+        <RouterLinkButton
+          to="/posts/$id/edit"
+          params={{ id: post.id }}
+          variant="outline"
+          size="sm"
+        >
+          <PencilSimpleIcon />
+          Edit post
+        </RouterLinkButton>
       </div>
 
       <Card role="region" aria-labelledby="general-details" className="mt-6">
