@@ -30,9 +30,10 @@ docker compose up -d postgres otel
 
 Then start the [API](api/README.md) and the [panel](panel/README.md) by following their READMEs.
 
-## Planned
+## Roadmap
 
-- Role-based access control
+Planned work and progress are tracked on the [project board](https://github.com/users/kazmi/projects/8). Coming up:
+
 - Caching with Redis
 - Background jobs with RabbitMQ and AWS Lambda
 
