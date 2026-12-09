@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/renderApp'
@@ -65,5 +65,29 @@ describe('edit post page', () => {
     expect(
       screen.getByRole('link', { name: 'Back to blog posts' }),
     ).toBeInTheDocument()
+  })
+
+  it('loads the post again after Try again', async () => {
+    setToken('abc')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status: 500,
+        detail: 'The server encountered a problem',
+      }),
+      { status: 500 },
+    )
+    fetchMocker.mockResponseOnce(JSON.stringify(post))
+    const user = userEvent.setup()
+    renderApp(`/posts/${post.id}/edit`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The server encountered a problem',
+    )
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByLabelText('Title')).toHaveValue('Hello, world')
   })
 })

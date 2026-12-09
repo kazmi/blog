@@ -19,6 +19,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import { PostForm } from './-post-form'
+import { Button } from '@/components/ui/button'
 
 export const Route = createFileRoute('/_authenticated/posts/$id_/edit')({
   component: RouteComponent,
@@ -44,21 +45,24 @@ function RouteComponent() {
   )
 }
 
-function EditError({ error }: FallbackProps) {
-  const notFound = error instanceof ApiError && error.status === 404
+function EditError({ error, resetErrorBoundary }: FallbackProps) {
+  if (error instanceof ApiError && error.status === 404) {
+    return (
+      <div role="alert">
+        <p>Post not found.</p>
+        <Link to="/posts" className="underline">
+          Back to blog posts
+        </Link>
+      </div>
+    )
+  }
 
   return (
-    <div role="alert">
-      <p>
-        {notFound
-          ? 'Post not found.'
-          : error instanceof Error
-            ? error.message
-            : 'Something went wrong'}
-      </p>
-      <Link to="/posts" className="underline">
-        Back to blog posts
-      </Link>
+    <div role="alert" className="flex items-center gap-3">
+      <p>{error instanceof Error ? error.message : 'Something went wrong'}</p>
+      <Button variant="outline" size="sm" onPress={resetErrorBoundary}>
+        Try again
+      </Button>
     </div>
   )
 }
