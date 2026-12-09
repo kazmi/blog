@@ -467,3 +467,26 @@ func TestEnableCORS(t *testing.T) {
 		}
 	})
 }
+
+func TestAuthRoutesIgnoreExpiredAccessToken(t *testing.T) {
+	app := newTestAppWithDB(t)
+	user := createTestUser(t, app, "author@example.com", "correct horse battery")
+	refresh := seedRefreshToken(t, app, user.ID, time.Hour)
+	expired := signToken(t, testSecret, jwt.RegisteredClaims{
+		Subject:   user.ID.String(),
+		Issuer:    "blog-api",
+		IssuedAt:  jwt.NewNumericDate(time.Now().Add(-2 * time.Hour)),
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Hour)),
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/auth/refresh", nil)
+	req.Header.Set("Authorization", "Bearer "+expired)
+	req.AddCookie(&http.Cookie{Name: refreshCookieName, Value: refresh})
+	res := httptest.NewRecorder()
+
+	app.routes().ServeHTTP(res, req)
+
+	if res.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200: %s", res.Code, res.Body.String())
+	}
+}
