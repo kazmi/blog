@@ -269,7 +269,7 @@ export interface components {
              */
             body: string;
             /**
-             * @description Trimmed and lowercased by the server
+             * @description Trimmed and lowercased by the server. Tags must not contain commas.
              * @example [
              *       "go",
              *       "postgres"
@@ -291,7 +291,7 @@ export interface components {
             title?: string;
             /** @description Markdown */
             body?: string;
-            /** @description Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server. */
+            /** @description Replaces all tags. Send [] to remove them. Trimmed and lowercased by the server. Tags must not contain commas. */
             tags?: string[];
             /** @description true publishes a draft now, and keeps the date of a post that is already published. false makes it a draft again. */
             published?: boolean;

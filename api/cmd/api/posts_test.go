@@ -84,6 +84,7 @@ func TestCreatePostErrors(t *testing.T) {
 		{"missing body", token, `{"title":"Hello"}`, http.StatusUnprocessableEntity, "#/body"},
 		{"too many tags", token, `{"title":"Hello","body":"x","tags":["a","b","c","d","e","f","g","h","i","j","k"]}`, http.StatusUnprocessableEntity, "#/tags"},
 		{"duplicate tags", token, `{"title":"Hello","body":"x","tags":["Go"," go"]}`, http.StatusUnprocessableEntity, "#/tags"},
+		{"comma in a tag", token, `{"title":"Hello","body":"x","tags":["research, notes"]}`, http.StatusUnprocessableEntity, "#/tags"},
 	}
 
 	for _, tt := range tests {
@@ -339,6 +340,7 @@ func TestUpdatePostErrors(t *testing.T) {
 		{"blank title", token, id, `{"title":"  "}`, http.StatusUnprocessableEntity, "#/title"},
 		{"blank body", token, id, `{"body":""}`, http.StatusUnprocessableEntity, "#/body"},
 		{"duplicate tags", token, id, `{"tags":["Go"," go"]}`, http.StatusUnprocessableEntity, "#/tags"},
+		{"comma in a tag", token, id, `{"tags":["research, notes"]}`, http.StatusUnprocessableEntity, "#/tags"},
 	}
 
 	for _, tt := range tests {
