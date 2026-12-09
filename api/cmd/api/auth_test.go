@@ -304,15 +304,14 @@ func TestRefreshRotatesToken(t *testing.T) {
 
 func TestRefreshRejects(t *testing.T) {
 	tests := []struct {
-		name        string
-		cookie      func(t *testing.T, app *application, userID uuid.UUID) string
-		wantCleared bool
+		name   string
+		cookie func(t *testing.T, app *application, userID uuid.UUID) string
 	}{
-		{"no cookie", func(*testing.T, *application, uuid.UUID) string { return "" }, false},
-		{"unknown token", func(*testing.T, *application, uuid.UUID) string { return "not-a-real-token" }, true},
+		{"no cookie", func(*testing.T, *application, uuid.UUID) string { return "" }},
+		{"unknown token", func(*testing.T, *application, uuid.UUID) string { return "not-a-real-token" }},
 		{"expired token", func(t *testing.T, app *application, id uuid.UUID) string {
 			return seedRefreshToken(t, app, id, -time.Hour)
-		}, true},
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -331,9 +330,8 @@ func TestRefreshRejects(t *testing.T) {
 				Detail: invalidTokenDetail, Instance: "/v1/auth/refresh",
 			})
 
-			c := cookieNamed(res, refreshCookieName)
-			if cleared := c != nil && c.MaxAge < 0; cleared != tt.wantCleared {
-				t.Errorf("cookie cleared = %v, want %v", cleared, tt.wantCleared)
+			if c := cookieNamed(res, refreshCookieName); c != nil {
+				t.Errorf("refresh response set a cookie: %+v", c)
 			}
 		})
 	}

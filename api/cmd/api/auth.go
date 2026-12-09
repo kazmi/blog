@@ -103,7 +103,6 @@ func (app *application) refreshTokenHandler(w http.ResponseWriter, r *http.Reque
 	userID, err := app.models.RefreshTokens.Consume(r.Context(), auth.HashRefreshToken(cookie.Value))
 	switch {
 	case errors.Is(err, data.ErrRecordNotFound):
-		app.clearRefreshCookie(w)
 		app.invalidAuthenticationTokenResponse(w, r)
 		return
 	case err != nil:
