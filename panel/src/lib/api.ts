@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { getToken } from '@/lib/token'
+import { clearToken, getToken, refreshToken } from '@/lib/token'
 
 const baseUrl = import.meta.env.VITE_API_URL ?? ''
 
@@ -31,6 +31,7 @@ export class ApiError extends Error {
 export async function api<T>(
   path: string,
   options: RequestInit = {},
+  retried = false,
 ): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body) {
@@ -47,6 +48,22 @@ export async function api<T>(
     ...options,
     headers,
   })
+
+  const isAuthRoute = path.startsWith('/v1/auth/')
+  if (response.status === 401 && !isAuthRoute && !retried) {
+    let refreshed = false
+    try {
+      await refreshToken()
+      refreshed = true
+    } catch {
+      // The session is over: throw the original 401 below.
+      clearToken()
+    }
+
+    if (refreshed) {
+      return api<T>(path, options, true)
+    }
+  }
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)
