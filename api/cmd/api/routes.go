@@ -15,7 +15,6 @@ func (app *application) routes() http.Handler {
 	router.Use(app.recoverPanic)
 	router.Use(app.enableCORS)
 	router.Use(app.rateLimit)
-	router.Use(app.authenticate)
 
 	router.NotFound(app.notFoundResponse)
 	router.MethodNotAllowed(app.methodNotAllowedHandler(router))
@@ -24,6 +23,7 @@ func (app *application) routes() http.Handler {
 	router.Get("/readyz", app.readyzHandler)
 
 	router.Group(func(r chi.Router) {
+		r.Use(app.authenticate)
 		r.Use(app.requireAuthentication)
 		r.Get("/v1/me", app.meHandler)
 
