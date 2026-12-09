@@ -24,6 +24,7 @@ A full-stack blog project, built as a demonstration of my current skills.
 ## Running locally
 
 ```sh
+cp .env.example .env
 docker compose up -d postgres otel
 ```
 
