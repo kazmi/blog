@@ -6,6 +6,14 @@ import { clearToken } from '@/lib/token'
 
 fetchMocker.enableMocks()
 
+window.turnstile = {
+  render: (el, options) => {
+    el.innerHTML = `<input type="hidden" name="${options['response-field-name']}" value="test-token">`
+    return 'widget-1'
+  },
+  remove: () => {},
+}
+
 beforeEach(() => {
   fetchMocker.resetMocks()
 })

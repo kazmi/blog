@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { postLogin } from '@/api/postLogin'
 import { fetchMocker } from '@/test/fetchMocker'
 
-const credentials = { email: 'sam@example.com', password: 'secret' }
+const credentials = {
+  email: 'sam@example.com',
+  password: 'secret',
+  turnstile_token: 'test-token',
+}
 
 describe('postLogin', () => {
   it('sends the credentials and returns the token', async () => {

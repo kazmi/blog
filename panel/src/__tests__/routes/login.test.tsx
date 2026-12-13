@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { fetchMocker } from '@/test/fetchMocker'
@@ -54,6 +54,11 @@ describe('login', () => {
     expect(
       await screen.findByRole('heading', { name: 'Blog posts' }),
     ).toBeInTheDocument()
+
+    const [, init] = fetchMocker.mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      turnstile_token: 'test-token',
+    })
   })
 
   it('shows the API message when the credentials are wrong', async () => {
@@ -76,6 +81,45 @@ describe('login', () => {
     expect(
       await screen.findByText('Invalid email or password'),
     ).toBeInTheDocument()
+  })
+
+  it('renders a fresh widget after a failed sign-in', async () => {
+    const render = vi.spyOn(window.turnstile!, 'render')
+    fetchMocker.mockResponseOnce(
+      JSON.stringify({
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Invalid email or password',
+      }),
+      { status: 401 },
+    )
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await user.type(await screen.findByLabelText('Email'), 'sam@example.com')
+    await user.type(screen.getByLabelText('Password'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(
+      await screen.findByText('Invalid email or password'),
+    ).toBeInTheDocument()
+    expect(render).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks to complete the security check when there is no token', async () => {
+    vi.spyOn(window.turnstile!, 'render').mockReturnValue('widget-1') // renders no input
+    const user = userEvent.setup()
+    renderApp('/login')
+
+    await user.type(await screen.findByLabelText('Email'), 'sam@example.com')
+    await user.type(screen.getByLabelText('Password'), 'secret')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(
+      await screen.findByText('Complete the security check'),
+    ).toBeInTheDocument()
+    expect(fetchMocker).not.toHaveBeenCalled()
   })
 
   it('stays signed out when loading the user fails after login', async () => {
