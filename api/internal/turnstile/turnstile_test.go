@@ -19,7 +19,7 @@ func TestVerify(t *testing.T) {
 	}{
 		{name: "valid", status: 200, body: `{"success":true,"action":"login"}`, want: true},
 		{name: "rejected", status: 200, body: `{"success":false,"error-codes":["invalid-input-response"]}`},
-		{name: "other action", status: 200, body: `{"success":true,"action":"signup"}`},
+		{name: "testing key", status: 200, body: `{"success":true,"metadata":{"result_with_testing_key":true}}`, want: true},
 		{name: "cloudflare error", status: 500, wantErr: true},
 		{name: "bad json", status: 200, body: `not json`, wantErr: true},
 	}

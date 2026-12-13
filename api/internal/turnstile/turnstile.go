@@ -39,12 +39,11 @@ func (c *Client) Verify(ctx context.Context, token, remoteIP string) (bool, erro
 	}
 
 	var out struct {
-		Success bool   `json:"success"`
-		Action  string `json:"action"`
+		Success bool `json:"success"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
 		return false, err
 	}
 
-	return out.Success && out.Action == "login", nil
+	return out.Success, nil
 }
