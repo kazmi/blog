@@ -215,9 +215,9 @@ func TestLoginAttemptsMetric(t *testing.T) {
 
 	createTestUser(t, app, "a@example.com", "correct-password")
 
-	postJSON(app, "/v1/auth/login", `{"email":"a@example.com","password":"correct-password"}`)
-	postJSON(app, "/v1/auth/login", `{"email":"a@example.com","password":"wrong-password"}`)
-	postJSON(app, "/v1/auth/login", `{"email":"nobody@example.com","password":"whatever"}`)
+	postJSON(app, "/v1/auth/login", `{"email":"a@example.com","password":"correct-password","turnstile_token":"good-token"}`)
+	postJSON(app, "/v1/auth/login", `{"email":"a@example.com","password":"wrong-password","turnstile_token":"good-token"}`)
+	postJSON(app, "/v1/auth/login", `{"email":"nobody@example.com","password":"whatever","turnstile_token":"good-token"}`)
 
 	var rm metricdata.ResourceMetrics
 	if err := reader.Collect(context.Background(), &rm); err != nil {

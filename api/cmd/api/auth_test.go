@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,9 +23,9 @@ func TestLoginIssuesToken(t *testing.T) {
 		name    string
 		payload string
 	}{
-		{name: "same case", payload: `{"email":"author@example.com","password":"correct horse battery"}`},
-		{name: "upper case", payload: `{"email":"AUTHOR@EXAMPLE.COM","password":"correct horse battery"}`},
-		{name: "mixed case", payload: `{"email":"Author@Example.com","password":"correct horse battery"}`},
+		{name: "same case", payload: `{"email":"author@example.com","password":"correct horse battery","turnstile_token":"good-token"}`},
+		{name: "upper case", payload: `{"email":"AUTHOR@EXAMPLE.COM","password":"correct horse battery","turnstile_token":"good-token"}`},
+		{name: "mixed case", payload: `{"email":"Author@Example.com","password":"correct horse battery","turnstile_token":"good-token"}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -79,7 +80,7 @@ func TestLoginRejectsBadCredentials(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			payload, _ := json.Marshal(map[string]string{"email": tt.email, "password": tt.password})
+			payload, _ := json.Marshal(map[string]string{"email": tt.email, "password": tt.password, "turnstile_token": "good-token"})
 			req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", bytes.NewReader(payload))
 			res := httptest.NewRecorder()
 			app.routes().ServeHTTP(res, req)
@@ -108,17 +109,21 @@ func TestLoginValidatesInput(t *testing.T) {
 
 	emailRequired := validationError{Pointer: "#/email", Detail: "must be provided"}
 	passwordRequired := validationError{Pointer: "#/password", Detail: "must be provided"}
+	tokenRequired := validationError{Pointer: "#/turnstile_token", Detail: "must be provided"}
+	tokenRejected := validationError{Pointer: "#/turnstile_token", Detail: "verification failed, try again"}
 
 	tests := []struct {
 		name string
 		body string
 		want []validationError
 	}{
-		{"empty object", `{}`, []validationError{emailRequired, passwordRequired}},
-		{"both empty", `{"email":"","password":""}`, []validationError{emailRequired, passwordRequired}},
-		{"both null", `{"email":null,"password":null}`, []validationError{emailRequired, passwordRequired}},
-		{"email missing", `{"password":"secret"}`, []validationError{emailRequired}},
-		{"password missing", `{"email":"author@example.com"}`, []validationError{passwordRequired}},
+		{"empty object", `{}`, []validationError{emailRequired, passwordRequired, tokenRequired}},
+		{"both empty", `{"email":"","password":""}`, []validationError{emailRequired, passwordRequired, tokenRequired}},
+		{"both null", `{"email":null,"password":null}`, []validationError{emailRequired, passwordRequired, tokenRequired}},
+		{"email missing", `{"password":"secret","turnstile_token":"good-token"}`, []validationError{emailRequired}},
+		{"password missing", `{"email":"author@example.com","turnstile_token":"good-token"}`, []validationError{passwordRequired}},
+		{"token missing", `{"email":"author@example.com","password":"secret"}`, []validationError{tokenRequired}},
+		{"token rejected", `{"email":"author@example.com","password":"secret","turnstile_token":"bad-token"}`, []validationError{tokenRejected}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -134,6 +139,19 @@ func TestLoginValidatesInput(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestLoginTurnstileFailure(t *testing.T) {
+	app := newTestApp()
+	app.captcha = &fakeCaptcha{err: errors.New("siteverify unreachable")}
+
+	res := postJSON(app, "/v1/auth/login", `{"email":"author@example.com","password":"secret","turnstile_token":"good-token"}`)
+
+	assertProblem(t, res, problemDetails{
+		Type: "about:blank", Title: "Internal Server Error", Status: 500,
+		Detail:   "The server encountered a problem and could not process your request",
+		Instance: "/v1/auth/login",
+	})
 }
 
 func TestLoginRejectsMalformedBody(t *testing.T) {
@@ -162,7 +180,7 @@ func TestLoginDatabaseFailure(t *testing.T) {
 	app := newTestAppWithDB(t)
 	app.db.Close()
 
-	res := postJSON(app, "/v1/auth/login", `{"email":"author@example.com","password":"correct horse battery"}`)
+	res := postJSON(app, "/v1/auth/login", `{"email":"author@example.com","password":"correct horse battery","turnstile_token":"good-token"}`)
 
 	assertProblem(t, res, problemDetails{
 		Type: "about:blank", Title: "Internal Server Error", Status: 500,
@@ -175,7 +193,7 @@ func TestLoginResponseHasNoSecrets(t *testing.T) {
 	app := newTestAppWithDB(t)
 	user := createTestUser(t, app, "author@example.com", "correct horse battery")
 
-	res := postJSON(app, "/v1/auth/login", `{"email":"author@example.com","password":"correct horse battery"}`)
+	res := postJSON(app, "/v1/auth/login", `{"email":"author@example.com","password":"correct horse battery","turnstile_token":"good-token"}`)
 	if res.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", res.Code, res.Body.String())
 	}
@@ -192,7 +210,7 @@ func TestLoginIssuesRefreshToken(t *testing.T) {
 	user := createTestUser(t, app, "author@example.com", "correct horse battery")
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login",
-		strings.NewReader(`{"email":"author@example.com","password":"correct horse battery"}`))
+		strings.NewReader(`{"email":"author@example.com","password":"correct horse battery","turnstile_token":"good-token"}`))
 	res := httptest.NewRecorder()
 	app.routes().ServeHTTP(res, req)
 

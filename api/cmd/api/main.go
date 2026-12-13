@@ -16,6 +16,7 @@ import (
 	"github.com/kazmi/blog/api/internal/auth"
 	"github.com/kazmi/blog/api/internal/data"
 	"github.com/kazmi/blog/api/internal/telemetry"
+	"github.com/kazmi/blog/api/internal/turnstile"
 	otelruntime "go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
@@ -37,6 +38,7 @@ type application struct {
 	models        data.Models
 	metrics       *metrics
 	tracer        trace.Tracer
+	captcha       captcha
 }
 
 func main() {
@@ -138,6 +140,7 @@ func main() {
 		models:        data.NewModels(db),
 		metrics:       m,
 		tracer:        tp.Tracer("github.com/kazmi/blog/api"),
+		captcha:       turnstile.New(cfg.turnstile.secret),
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(cfg.port)))

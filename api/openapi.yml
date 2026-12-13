@@ -317,7 +317,7 @@ components:
 
     LoginRequest:
       type: object
-      required: [email, password]
+      required: [email, password, turnstile_token]
       properties:
         email:
           type: string
@@ -328,6 +328,10 @@ components:
           format: password
           minLength: 1
           example: s3cretPass!
+        turnstile_token:
+          type: string
+          minLength: 1
+          description: The token from the Cloudflare Turnstile widget. Single use, valid for 5 minutes.
 
     TokenResponse:
       type: object
