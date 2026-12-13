@@ -204,6 +204,10 @@ class AppStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
         )
 
+        turnstile_secret = secretsmanager.Secret.from_secret_name_v2(
+            self, "TurnstileSecret", "blog/turnstile"
+        )
+
         api_log_group = logs.LogGroup(
             self,
             "ApiLogs",
@@ -242,6 +246,9 @@ class AppStack(Stack):
                     for env_name, field in DB_SECRET_FIELDS.items()
                 },
                 "JWT_SECRET": ecs.Secret.from_secrets_manager(jwt_secret),
+                "TURNSTILE_SECRET_KEY": ecs.Secret.from_secrets_manager(
+                    turnstile_secret
+                ),
             },
             logging=ecs.LogDrivers.aws_logs(
                 stream_prefix="api", log_group=api_log_group
