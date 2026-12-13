@@ -33,8 +33,9 @@ func (app *application) issueTokens(ctx context.Context, userID uuid.UUID) (acce
 
 func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		Email          string `json:"email"`
+		Password       string `json:"password"`
+		TurnstileToken string `json:"turnstile_token"`
 	}
 
 	if !app.readJSONOrFail(w, r, &input) {
@@ -45,8 +46,21 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 
 	v.Check(input.Email != "", "email", "must be provided")
 	v.Check(input.Password != "", "password", "must be provided")
+	v.Check(input.TurnstileToken != "", "turnstile_token", "must be provided")
 
 	if !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
+		return
+	}
+
+	ok, err := app.checkCaptcha(r, input.TurnstileToken)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+	v.Check(ok, "turnstile_token", "verification failed, try again")
+	if !v.Valid() {
+		app.recordLogin(r.Context(), "failure")
 		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}

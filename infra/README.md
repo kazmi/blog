@@ -78,7 +78,7 @@ The stack is disposable: deploy it for a demo, then destroy it. Everything in it
 - **Network:** a VPC across two availability zones, each with a public subnet (route to the internet gateway) and an isolated subnet (no route out). There is no NAT gateway. Two zones are the minimum that RDS subnet groups and load balancers accept.
 - **Database:** PostgreSQL 18 on a `db.t4g.micro`, single-AZ, 20 GB gp3, encrypted, in the isolated subnets and not publicly accessible. The `blog_admin` credentials are generated into a Secrets Manager secret.
 - **Cluster and one-off tasks:** an ECS cluster and two Fargate task definitions (ARM64, 0.25 vCPU, 512 MB). `MigrateTask` runs `/migrate` and `SeedTask` runs `/seed`, both from the API image. The `DB_*` variables come from the database secret. `SeedTask` also reads `SEED_EMAIL`, `SEED_DISPLAY_NAME` and `SEED_PASSWORD` from a generated `SeedUserSecret`. Their output goes to a log group that keeps 7 days.
-- **API service:** a Fargate task definition (`ApiTask`, same size) and a service that runs `/api` on port 4000. `JWT_SECRET` comes from a generated `JwtSecret`. `CORS_ALLOWED_ORIGINS` is `https://panel.<domain>`, the origin the panel is served from. The service uses a deployment circuit breaker that rolls back a failed deployment.
+- **API service:** a Fargate task definition (`ApiTask`, same size) and a service that runs `/api` on port 4000. `JWT_SECRET` comes from a generated `JwtSecret`. `TURNSTILE_SECRET_KEY` comes from `blog/turnstile`, which is created outside the stack (see Deploying), so `cdk destroy` keeps it. `CORS_ALLOWED_ORIGINS` is `https://panel.<domain>`, the origin the panel is served from. The service uses a deployment circuit breaker that rolls back a failed deployment.
 - **Load balancer:** an internet-facing ALB. The HTTPS listener (443) uses an ACM certificate and forwards to the service. The HTTP listener (80) redirects to HTTPS. The target group checks `/readyz`.
 - **DNS:** an alias record `api.<domain>` points at the ALB.
 - **Security groups:** the one-off tasks' group has no inbound rules. The ALB accepts 80 and 443 from anywhere. The service accepts port 4000 only from the ALB. The database accepts its port only from the task and service groups.
@@ -105,10 +105,11 @@ The panel is served at `https://panel.<domain>`, the same way. The panel and the
 
 ### Deploying
 
-1. `cdk deploy BlogPanelCert BlogApp`. A new CloudFront distribution takes several minutes to create.
-2. Run the `API Deploy` workflow. A CDK deploy leaves the service with no tasks (desired count 0) and the placeholder image, and the workflow puts the real image and `APP_ENV=production` in place.
-3. Run the `Seed` workflow with an image tag that contains `/seed`, to create the demo user. Read its password in Secrets Manager (`SeedUserSecret`).
-4. Run the `Panel Deploy` workflow. It builds the panel, uploads it to the bucket and clears the CDN cache. Then open `https://panel.<domain>` and sign in.
+1. Create the Turnstile keys, once per account. Add a Cloudflare Turnstile widget for `panel.<domain>`. Store its secret key as plain text in Secrets Manager as `blog/turnstile`, in the stack's region, and set its site key as the repository variable `TURNSTILE_SITE_KEY`. API tasks don't start without the secret, and the Panel Deploy workflow fails without the site key.
+2. `cdk deploy BlogPanelCert BlogApp`. A new CloudFront distribution takes several minutes to create.
+3. Run the `API Deploy` workflow. A CDK deploy leaves the service with no tasks (desired count 0) and the placeholder image, and the workflow puts the real image and `APP_ENV=production` in place.
+4. Run the `Seed` workflow with an image tag that contains `/seed`, to create the demo user. Read its password in Secrets Manager (`SeedUserSecret`).
+5. Run the `Panel Deploy` workflow. It builds the panel, uploads it to the bucket and clears the CDN cache. Then open `https://panel.<domain>` and sign in.
 
 Set the repository variable `DEPLOY_ENABLED` to `false` before `cdk destroy BlogApp`, so a push to `main` doesn't try to deploy the API or the panel into a missing stack.
 

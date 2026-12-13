@@ -68,15 +68,18 @@ Edit `openapi.yml` when an endpoint, a field or an error changes. Then run `npm 
 
 Login returns a short-lived access token (15 minutes) in the JSON body and sets a refresh token (7 days) in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/v1/auth`. The cookie is `Secure` when `APP_ENV` is `production`. Send the access token as `Authorization: Bearer <token>`.
 
-Call `POST /v1/auth/refresh` before the access token expires. Each refresh token works once: the response contains a new access token and a new cookie, and the old token is revoked. An unknown, expired or reused token returns 401 and clears the cookie.
+Call `POST /v1/auth/refresh` before the access token expires. Each refresh token works once: the response contains a new access token and a new cookie, and the old token is revoked. An unknown, expired or reused token returns 401.
 
 `POST /v1/auth/logout` revokes the refresh token and clears the cookie. It returns 204 even if the token is missing or already invalid. An access token issued before logout still works until it expires (at most 15 minutes), because access tokens are stateless.
 
 Only a SHA-256 hash of each refresh token is stored. Two tabs that refresh at the same moment with the same cookie race, and the second request gets a 401.
 
+Login also requires a Cloudflare Turnstile token in `turnstile_token`, which the API verifies before checking the password. In production the token comes from the widget on the panel's login page, so password login works only through the panel. Locally, `TURNSTILE_SECRET_KEY` is Cloudflare's always-pass test secret, which accepts any token, such as the test widget's `XXXX.DUMMY.TOKEN.XXXX`.
+
 ```sh
 # -c saves the refresh cookie, -b sends it back
-curl -i -c jar.txt -X POST localhost:4000/v1/auth/login -d '{"email":"you@example.com","password":"..."}'
+curl -i -c jar.txt -X POST localhost:4000/v1/auth/login \
+  -d '{"email":"you@example.com","password":"...","turnstile_token":"XXXX.DUMMY.TOKEN.XXXX"}'
 curl -i -b jar.txt -c jar.txt -X POST localhost:4000/v1/auth/refresh
 curl -i -b jar.txt -c jar.txt -X POST localhost:4000/v1/auth/logout
 ```
@@ -171,7 +174,8 @@ curl -i -X POST localhost:4000/v1/auth/login -d '{"email":"","password":""}'
   "instance": "/v1/auth/login",
   "errors": [
     { "pointer": "#/email", "detail": "must be provided" },
-    { "pointer": "#/password", "detail": "must be provided" }
+    { "pointer": "#/password", "detail": "must be provided" },
+    { "pointer": "#/turnstile_token", "detail": "must be provided" }
   ]
 }
 ```
@@ -192,11 +196,14 @@ The API is configured with environment variables.
 | `DB_NAME`              | none          | Database name. Required if `DATABASE_URL` is not set                                              |
 | `DB_SSLMODE`           | `require`     | Postgres `sslmode`, for example `disable` for a local database                                    |
 | `JWT_SECRET`           | none          | Token signing secret, 32+ bytes. **Required**                                                     |
+| `TURNSTILE_SECRET_KEY` | none          | Cloudflare Turnstile secret key, used to verify login tokens. **Required**                        |
 | `CORS_ALLOWED_ORIGINS` | none          | Browser origins allowed to call the API, comma-separated. See [CORS](#cross-origin-requests-cors) |
 
 The database is configured with either `DATABASE_URL` or the `DB_*` parts. `DATABASE_URL` looks like `postgresql://user:password@host:5432/dbname`. The parts form exists for platforms that inject credentials as separate variables, such as ECS with Secrets Manager. Special characters in the password are escaped for you. The API exits at startup if neither form is complete, or if the database can't be reached within 5 seconds. When using the Compose database, the user, password and database name must match the root `.env`.
 
 `JWT_SECRET` is the key that signs access tokens. Generate one with `openssl rand -base64 48`. The API exits at startup if it is missing or shorter than 32 bytes. Use a different secret in each environment, because anyone who has it can create valid tokens.
+
+`TURNSTILE_SECRET_KEY` is the secret key of the Cloudflare Turnstile widget. The API exits at startup if it is missing. For local development and tests, use Cloudflare's test secret `1x0000000000000000000000000000000AA` (always passes) or `2x0000000000000000000000000000000AA` (always fails).
 
 ### Cross-origin requests (CORS)
 

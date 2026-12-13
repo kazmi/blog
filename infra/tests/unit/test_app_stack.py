@@ -391,6 +391,7 @@ def test_api_container_receives_secrets_through_ecs_secrets(template):
     names = {s["Name"] for s in api_container(template)["Secrets"]}
     assert names == {
         "JWT_SECRET",
+        "TURNSTILE_SECRET_KEY",
         "DB_HOST",
         "DB_PORT",
         "DB_USER",

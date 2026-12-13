@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,17 @@ import (
 
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 )
+
+type fakeCaptcha struct {
+	err error
+}
+
+func (f *fakeCaptcha) Verify(_ context.Context, token, _ string) (bool, error) {
+	if f.err != nil {
+		return false, f.err
+	}
+	return token == "good-token", nil
+}
 
 func newTestHasher(t testing.TB) *auth.Hasher {
 	t.Helper()
@@ -52,6 +64,7 @@ func newTestApp() *application {
 		logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 		metrics: m,
 		tracer:  tracenoop.NewTracerProvider().Tracer("test"),
+		captcha: &fakeCaptcha{},
 	}
 }
 

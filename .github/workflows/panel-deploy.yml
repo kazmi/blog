@@ -72,10 +72,17 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Check the Turnstile site key is set
+        if: ${{ vars.TURNSTILE_SITE_KEY == '' }}
+        run: |
+          echo "::error::Set the TURNSTILE_SITE_KEY repository variable"
+          exit 1
+
       - name: Build
         run: npm run build
         env:
           VITE_API_URL: ${{ needs.stack.outputs.api-url }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:

@@ -177,6 +177,8 @@ export interface components {
              * @example s3cretPass!
              */
             password: string;
+            /** @description The token from the Cloudflare Turnstile widget. Single use, valid for 5 minutes. */
+            turnstile_token: string;
         };
         TokenResponse: {
             /**
