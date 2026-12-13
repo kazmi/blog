@@ -12,6 +12,20 @@ A full-stack blog project, built as a demonstration of my current skills.
 | `observability/`            | Local traces and metrics                  | Grafana with the OpenTelemetry LGTM stack                                                            |
 | `.github/workflows/`        | CI/CD                                     | GitHub Actions: lint, test and deploy for each part                                                  |
 
+## Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="infra/architecture-dark.svg">
+  <img alt="AWS architecture: the browser loads the panel from CloudFront and S3, and calls the API through a load balancer to ECS Fargate and RDS Postgres. GitHub Actions deploys through an OIDC role." src="infra/architecture-light.svg">
+</picture>
+
+- The panel is a static Vite build in a private S3 bucket, served by CloudFront.
+- The API runs on ECS Fargate (ARM64) behind a load balancer. Postgres sits in isolated subnets that only the API and migration tasks can reach.
+- To keep costs low, there is no NAT gateway. Tasks run in public subnets, and their security group only accepts traffic from the load balancer.
+- GitHub Actions deploys through an OIDC role that only `main` can assume.
+
+See [infra/README.md](infra/README.md) for each stack in detail.
+
 ## Highlights
 
 - **Authentication:** short-lived JWT access tokens kept in memory, and rotating, single-use refresh tokens in an httpOnly cookie. Expired tokens are refreshed and the request retried without the user noticing.
