@@ -18,6 +18,7 @@ type config struct {
 	limiter    limiterConfig
 	cors       corsConfig
 	trustProxy bool
+	turnstile  turnstileConfig
 }
 
 type dbConfig struct {
@@ -25,6 +26,10 @@ type dbConfig struct {
 }
 
 type jwtConfig struct {
+	secret string
+}
+
+type turnstileConfig struct {
 	secret string
 }
 
@@ -92,6 +97,10 @@ func loadConfig() (config, error) {
 		cfg.cors.trustedOrigins = strings.FieldsFunc(v, func(r rune) bool {
 			return r == ','
 		})
+	}
+	cfg.turnstile.secret = os.Getenv("TURNSTILE_SECRET_KEY")
+	if cfg.turnstile.secret == "" {
+		return config{}, fmt.Errorf("TURNSTILE_SECRET_KEY is required")
 	}
 
 	return cfg, nil
