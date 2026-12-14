@@ -35,6 +35,10 @@ See [infra/README.md](infra/README.md) for each stack in detail.
 - **Deployment:** GitHub Actions deploys to AWS with OpenID Connect, so no AWS keys are stored in the repo.
 - **Observability:** traces and metrics through OpenTelemetry.
 
+| Traces                                                                                             | Metrics                                                                                   |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| <img src="observability/trace.png" alt="A trace of one API request in Grafana Tempo" height="190"> | <img src="observability/metrics.png" alt="API metrics dashboard in Grafana" height="190"> |
+
 ## Running locally
 
 ```sh
